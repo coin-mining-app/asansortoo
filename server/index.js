@@ -38,6 +38,7 @@ import {
   checkPassword,
   changePassword,
   backup,
+  restoreBackup,
   resetStore,
 } from './db.js';
 
@@ -45,6 +46,7 @@ const PORT = Number(process.env.ARCA_API_PORT || process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
 const DIST = path.resolve('dist');
 const MAX_BODY = 8 * 1024 * 1024;
+const MAX_RESTORE_BODY = 64 * 1024 * 1024;
 
 ensureSeed();
 
@@ -60,13 +62,13 @@ const send = (res, status, payload, headers = {}) => {
   res.end(body);
 };
 
-const readBody = (req) =>
+const readBody = (req, limit = MAX_BODY) =>
   new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > MAX_BODY) {
+      if (size > limit) {
         reject(new ApiError(413, 'حجم درخواست زیاد است.'));
         req.destroy();
         return;
@@ -335,6 +337,11 @@ async function handleApi(req, res, url) {
     }
 
     if (route === 'GET /api/admin/backup') return send(res, 200, backup());
+
+    if (route === 'POST /api/admin/restore') {
+      const body = await readBody(req, MAX_RESTORE_BODY);
+      return send(res, 200, restoreBackup(body));
+    }
 
     if (route === 'POST /api/admin/reset') {
       return send(res, 200, resetStore());

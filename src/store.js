@@ -214,6 +214,10 @@ export async function adminReset() {
   await api('/admin/reset', { method: 'POST', admin: true });
 }
 
+export async function adminRestore(payload) {
+  return api('/admin/restore', { method: 'POST', body: payload, admin: true });
+}
+
 export async function uploadImage(dataUrl) {
   const data = await api('/admin/uploads', { method: 'POST', body: { dataUrl }, admin: true });
   return data.url;

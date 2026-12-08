@@ -418,6 +418,22 @@ export function getMeta() {
 
 /* ---------------- backup / reset ---------------- */
 
+const UPLOAD_MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+
+/* عکس‌های آپلودی به‌صورت base64 داخل نسخهٔ پشتیبان می‌آیند تا انتقال کامل باشد */
+export function readUploads() {
+  const files = {};
+  for (const name of fs.readdirSync(UPLOAD_DIR)) {
+    const mime = UPLOAD_MIME[path.extname(name).toLowerCase()];
+    if (!mime) continue;
+    const full = path.join(UPLOAD_DIR, name);
+    const stat = fs.statSync(full);
+    if (!stat.isFile() || stat.size > 4 * 1024 * 1024) continue;
+    files[name] = `data:${mime};base64,${fs.readFileSync(full).toString('base64')}`;
+  }
+  return files;
+}
+
 export function backup() {
   return {
     exportedAt: new Date().toISOString(),
@@ -427,6 +443,67 @@ export function backup() {
     orders: listOrders(),
     messages: listMessages(),
     subscribers: listSubscribers(),
+    uploads: readUploads(),
+  };
+}
+
+/* بازگرداندن یک نسخهٔ پشتیبان روی همین سرور (مثلاً نسخهٔ منتشرشده) */
+export function restoreBackup(payload) {
+  const data = payload && typeof payload === 'object' ? payload : {};
+  const products = Array.isArray(data.products) ? data.products : [];
+  if (!products.length) throw new ApiError(400, 'فایل پشتیبان معتبر نیست یا محصولی ندارد.');
+
+  const orders = Array.isArray(data.orders) ? data.orders : [];
+  const messages = Array.isArray(data.messages) ? data.messages : [];
+  const subscribers = Array.isArray(data.subscribers) ? data.subscribers : [];
+
+  db.exec('DELETE FROM products; DELETE FROM categories; DELETE FROM orders; DELETE FROM messages; DELETE FROM subscribers;');
+
+  for (const product of products) if (product && product.id) putProduct(product);
+  if (Array.isArray(data.categories) && data.categories.length) setCategories(data.categories);
+  if (data.settings && typeof data.settings === 'object') saveSettings(data.settings);
+
+  const insertOrder = db.prepare('INSERT OR REPLACE INTO orders (code, at, status, data) VALUES (?, ?, ?, ?)');
+  for (const order of orders) {
+    if (!order || !order.code) continue;
+    const at = order.at || new Date().toISOString();
+    insertOrder.run(order.code, at, order.status || 'new', JSON.stringify(order));
+  }
+
+  const insertMessage = db.prepare('INSERT OR REPLACE INTO messages (id, at, kind, handled, data) VALUES (?, ?, ?, ?, ?)');
+  for (const message of messages) {
+    if (!message || !message.id) continue;
+    const at = message.at || new Date().toISOString();
+    insertMessage.run(message.id, at, message.kind === 'inquiry' ? 'inquiry' : 'contact', message.handled ? 1 : 0, JSON.stringify(message));
+  }
+
+  const insertSubscriber = db.prepare('INSERT OR IGNORE INTO subscribers (email, at) VALUES (?, ?)');
+  for (const subscriber of subscribers) {
+    const email = String(subscriber?.email || '').trim().toLowerCase();
+    if (email) insertSubscriber.run(email, subscriber.at || new Date().toISOString());
+  }
+
+  let uploadCount = 0;
+  const uploads = data.uploads && typeof data.uploads === 'object' ? data.uploads : {};
+  for (const [name, dataUrl] of Object.entries(uploads)) {
+    const safe = path.basename(String(name));
+    if (!/^[A-Za-z0-9._-]+$/.test(safe)) continue;
+    const match = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(String(dataUrl || ''));
+    if (!match) continue;
+    const buffer = Buffer.from(match[2], 'base64');
+    if (!buffer.length || buffer.length > 4 * 1024 * 1024) continue;
+    fs.writeFileSync(path.join(UPLOAD_DIR, safe), buffer);
+    uploadCount += 1;
+  }
+
+  metaSet('seed_version', SEED_VERSION);
+  return {
+    ok: true,
+    products: products.length,
+    orders: orders.length,
+    messages: messages.length,
+    subscribers: subscribers.length,
+    uploads: uploadCount,
   };
 }
 

@@ -19,6 +19,7 @@ import {
   adminDeleteMessage,
   adminDeleteSubscriber,
   adminBackup,
+  adminRestore,
   adminReset,
   uploadImage,
   money,
@@ -597,6 +598,26 @@ $('#export-data').addEventListener('click', () =>
     toast('نسخه پشتیبان دانلود شد');
   })
 );
+
+$('#import-data').addEventListener('click', () => $('#import-file').click());
+
+$('#import-file').addEventListener('change', (event) => {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (!confirm('داده‌های فعلی این سایت (محصولات، سفارش‌ها، پیام‌ها، خبرنامه و عکس‌ها) با محتوای این فایل جایگزین شود؟')) return;
+  guarded(async () => {
+    let payload;
+    try {
+      payload = JSON.parse(await file.text());
+    } catch {
+      throw new Error('فایل پشتیبان خوانده نشد؛ همان فایل JSON پنل را انتخاب کنید.');
+    }
+    const result = await adminRestore(payload);
+    await loadAll();
+    toast(`بازیابی شد: ${faNum(result.products)} قطعه، ${faNum(result.orders)} سفارش، ${faNum(result.uploads)} عکس`);
+  });
+});
 
 $('#reset-data').addEventListener('click', () => {
   if (!confirm('همهٔ محصولات، دسته‌ها، سفارش‌ها، درخواست‌ها و تنظیمات به حالت اولیه برگردد؟ این کار قابل بازگشت نیست.')) return;

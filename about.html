@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>درباره ما | آسانسورتو</title>
+    <meta name="description" content="دربارهٔ فروشگاه قطعات آسانسور آسانسورتو، شرایط ارسال، گارانتی، مرجوعی و سؤالات متداول." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true">
+      <span class="orb orb-a"></span>
+      <span class="orb orb-b"></span>
+      <span class="grain"></span>
+    </div>
+
+    <header class="nav">
+      <a class="brand" href="/index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 2 29 9v14l-13 7L3 23V9z" stroke="currentColor" stroke-width="1.4" />
+            <path d="M16 9.5 22 13v7l-6 3.5L10 20v-7z" fill="currentColor" opacity=".35" />
+          </svg>
+        </span>
+        <span class="brand-text"><b data-brand>آسانسورتو</b><small data-brand-sub>قطعات آسانسور</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="/index.html">خانه</a>
+        <a href="/index.html#catalog">قطعات</a>
+        <a href="/about.html">درباره ما</a>
+        <a href="/contact.html">تماس</a>
+        <a href="/track.html">پیگیری سفارش</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn ghost small" data-open-cart>سبد خرید <span class="count" data-cart-count>۰</span></button>
+        <a class="btn gold small" href="/admin.html">پنل ادمین</a>
+      </div>
+      <button class="menu-btn" id="menu-btn" aria-label="منو"><span></span><span></span></button>
+    </header>
+
+    <div class="mobile-menu" id="mobile-menu">
+      <a href="/index.html">خانه</a>
+      <a href="/index.html#catalog">قطعات</a>
+      <a href="/about.html">درباره ما</a>
+      <a href="/contact.html">تماس</a>
+      <a href="/track.html">پیگیری سفارش</a>
+      <button class="btn gold small" data-open-cart>سبد خرید</button>
+    </div>
+
+    <main class="page">
+      <div class="wrap">
+        <section class="page-hero">
+          <span class="eyebrow"><i></i> درباره آسانسورتو</span>
+          <h1 id="about-title">قطعات اصل، تأمین مطمئن</h1>
+          <p id="about-text"></p>
+          <div class="hero-cta">
+            <a class="btn gold" href="/index.html#catalog">مشاهدهٔ قطعات</a>
+            <a class="btn ghost" href="/contact.html">مشاورهٔ فنی</a>
+          </div>
+        </section>
+
+        <section class="stats" id="about-stats" style="padding: 0"></section>
+
+        <section class="about-card" style="margin-top: 24px">
+          <div class="about-text">
+            <h2>چطور کار می‌کنیم</h2>
+            <p>
+              هر قطعه در کاتالوگ با مدل سه‌بعدی، مشخصات فنی و موجودی واقعی نمایش داده می‌شود. سفارش را آنلاین
+              ثبت می‌کنید، کارشناس فروش موجودی و هزینهٔ ارسال را تأیید می‌کند و قطعه در سریع‌ترین زمان ارسال
+              می‌شود.
+            </p>
+            <ul class="ticks" id="about-points"></ul>
+          </div>
+          <div class="about-panel">
+            <div class="kv"><span>تعداد قطعات</span><b id="about-count">—</b></div>
+            <div class="kv"><span>دسته‌بندی</span><b id="about-cats">—</b></div>
+            <div class="kv"><span>ارسال</span><b>سراسر کشور</b></div>
+            <div class="kv"><span>گارانتی</span><b>۱۲ تا ۲۴ ماه</b></div>
+            <div class="about-note">برای خرید عمده و پروژه‌ای، قیمت ویژه و فاکتور رسمی صادر می‌شود.</div>
+          </div>
+        </section>
+
+        <section class="terms-grid">
+          <article class="panel-card">
+            <div class="panel-head"><h3>ارسال و تحویل</h3></div>
+            <p class="muted" id="ship-text"></p>
+          </article>
+          <article class="panel-card">
+            <div class="panel-head"><h3>گارانتی</h3></div>
+            <p class="muted" id="warranty-text"></p>
+          </article>
+          <article class="panel-card">
+            <div class="panel-head"><h3>شرایط مرجوعی</h3></div>
+            <p class="muted" id="returns-text"></p>
+          </article>
+        </section>
+
+        <section class="faq-block">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow"><i></i> سؤالات متداول</span>
+              <h2>چیزهایی که بیشتر پرسیده می‌شود</h2>
+            </div>
+          </div>
+          <div id="faq-list" class="faq-list"></div>
+        </section>
+
+        <section class="contact-card" style="margin-top: 40px">
+          <div>
+            <span class="eyebrow"><i></i> تماس با ما</span>
+            <h2>سؤالی دارید؟</h2>
+            <p>کارشناسان فنی ما برای انتخاب قطعهٔ سازگار با آسانسور شما آماده‌اند.</p>
+            <div class="contact-actions">
+              <a class="btn gold" href="/contact.html">ارسال درخواست مشاوره</a>
+              <a class="btn ghost" data-mobile-link href="#" data-mobile>۰۹۱۲۱۲۳۴۵۶۷</a>
+            </div>
+          </div>
+          <div class="contact-list">
+            <div class="contact-row"><span class="mini-ico">☎</span><div><small>تلفن</small><b data-phone>۰۲۱-۸۸۸۸۰۰۰۰</b></div></div>
+            <div class="contact-row"><span class="mini-ico">✉</span><div><small>ایمیل</small><b data-email>sales@asansortoo.ir</b></div></div>
+            <div class="contact-row"><span class="mini-ico">⌖</span><div><small>آدرس</small><b data-address>تهران</b></div></div>
+            <div class="contact-row"><span class="mini-ico">◷</span><div><small>ساعات کاری</small><b data-hours>شنبه تا پنجشنبه</b></div></div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M16 2 29 9v14l-13 7L3 23V9z" stroke="currentColor" stroke-width="1.4" /></svg>
+          </span>
+          <span class="brand-text"><b data-brand>آسانسورتو</b><small data-brand-sub>قطعات آسانسور</small></span>
+        </div>
+        <nav class="footer-links">
+          <a href="/about.html">درباره ما</a>
+          <a href="/contact.html">تماس</a>
+          <a href="/track.html">پیگیری سفارش</a>
+        </nav>
+        <p>فروشگاه قطعات آسانسور با نمایش سه‌بعدی. © <span data-year></span> آسانسورتو.</p>
+      </div>
+    </footer>
+
+    <div class="toasts" id="toasts"></div>
+    <script type="module" src="/src/pages.js"></script>
+  </body>
+</html>

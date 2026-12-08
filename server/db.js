@@ -1,0 +1,449 @@
+/* =========================================================
+   پایگاه دادهٔ فروشگاه (SQLite داخلی Node) + دادهٔ اولیه
+   ========================================================= */
+import { DatabaseSync } from 'node:sqlite';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { SEED_PRODUCTS } from '../src/catalog/index.js';
+import { SEED_CATEGORIES, DEFAULT_SETTINGS } from '../src/defaults.js';
+
+export const DATA_DIR = process.env.ARCA_DATA_DIR || path.resolve('data');
+export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+export const db = new DatabaseSync(path.join(DATA_DIR, 'arca.sqlite'));
+
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS products (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS categories (
+    key TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS orders (
+    code TEXT PRIMARY KEY,
+    at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new',
+    data TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS messages (
+    id TEXT PRIMARY KEY,
+    at TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    handled INTEGER NOT NULL DEFAULT 0,
+    data TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS subscribers (email TEXT PRIMARY KEY, at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, at TEXT NOT NULL, expires INTEGER NOT NULL);
+`);
+
+/* ---------------- helpers ---------------- */
+
+const FA_DIGITS = { '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9', '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
+
+export function toLatinDigits(input) {
+  return String(input ?? '').replace(/[۰-۹٠-٩]/g, (d) => FA_DIGITS[d] || d);
+}
+
+const CAPACITY_KEYS = new Set(['بار نامی', 'ظرفیت', 'ظرفیت بار', 'بار تحمل', 'بار طراحی', 'تحمل بار', 'ظرفیت وزنه']);
+const SPEED_KEYS = new Set(['سرعت نامی', 'سرعت مجاز', 'سرعت عملکرد', 'سرعت']);
+const POWER_KEYS = new Set(['توان موتور', 'توان']);
+
+/* استخراج مشخصات ساختاریافته از جدول مشخصات فارسی، برای فیلتر پیشرفته */
+export function deriveAttrs(product) {
+  let capacity = null;
+  let speed = null;
+  let power = null;
+  for (const [key, value] of product.specs || []) {
+    const k = String(key).trim();
+    const v = toLatinDigits(value);
+    if (capacity == null && CAPACITY_KEYS.has(k)) {
+      const m = v.match(/(\d{2,5})\s*(?:کیلوگرم|kg)/i);
+      if (m) capacity = Number(m[1]);
+    }
+    if (speed == null && SPEED_KEYS.has(k)) {
+      const m = v.match(/(\d+(?:\.\d+)?)\s*متر\s*بر\s*ثانیه/);
+      if (m) speed = Number(m[1]);
+    }
+    if (power == null && POWER_KEYS.has(k)) {
+      const m = v.match(/(\d+(?:\.\d+)?)\s*کیلووات/);
+      if (m) power = Number(m[1]);
+    }
+  }
+  return { capacity, speed, power };
+}
+
+function normalizeProduct(raw, sort) {
+  const product = { ...raw, sort };
+  product.stock = Math.max(0, Number(product.stock) || 0);
+  product.price = Math.max(0, Number(product.price) || 0);
+  product.inquiry = Boolean(product.inquiry);
+  product.image = typeof product.image === 'string' ? product.image : null;
+  product.attrs = deriveAttrs(product);
+  return product;
+}
+
+/* ---------------- seed / migration ---------------- */
+
+export const SEED_VERSION = 4;
+
+const metaGet = (key) => db.prepare('SELECT value FROM meta WHERE key = ?').get(key)?.value ?? null;
+const metaSet = (key, value) => db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));
+
+export function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+export function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(':')) return false;
+  const [salt, hash] = stored.split(':');
+  const candidate = crypto.scryptSync(String(password), salt, 64);
+  const expected = Buffer.from(hash, 'hex');
+  return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+}
+
+function seedProducts() {
+  const seedIds = new Set(SEED_PRODUCTS.map((p) => p.id));
+  const existing = db.prepare('SELECT id FROM products').all().map((row) => row.id);
+  const custom = existing.filter((id) => !seedIds.has(id));
+
+  if (custom.length) {
+    /* قطعاتی که ادمین ساخته است سر جای خود می‌مانند */
+    const keep = db.prepare('SELECT id, data, sort FROM products WHERE id = ?');
+    const saved = custom.map((id) => keep.get(id));
+    db.exec('DELETE FROM products');
+    const insert = db.prepare('INSERT INTO products (id, data, sort, updated_at) VALUES (?, ?, ?, ?)');
+    const now = new Date().toISOString();
+    saved.forEach((row, i) => insert.run(row.id, row.data, 1000 + row.sort + i, now));
+  } else {
+    db.exec('DELETE FROM products');
+  }
+
+  const insert = db.prepare('INSERT OR REPLACE INTO products (id, data, sort, updated_at) VALUES (?, ?, ?, ?)');
+  const now = new Date().toISOString();
+  SEED_PRODUCTS.forEach((product, index) => {
+    insert.run(product.id, JSON.stringify(normalizeProduct(product, index)), index, now);
+  });
+}
+
+function seedCategories() {
+  const insert = db.prepare(
+    'INSERT INTO categories (key, name, sort) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET sort = excluded.sort'
+  );
+  SEED_CATEGORIES.forEach((category, index) => insert.run(category.key, category.name, index));
+}
+
+export function ensureSeed() {
+  seedCategories();
+
+  if (!metaGet('admin_password')) metaSet('admin_password', hashPassword(process.env.ARCA_ADMIN_PASSWORD || 'arca1234'));
+
+  const version = Number(metaGet('seed_version')) || 0;
+  if (version < SEED_VERSION) {
+    seedProducts();
+    metaSet('seed_version', SEED_VERSION);
+  }
+
+  if (!db.prepare('SELECT id FROM settings WHERE id = 1').get()) {
+    db.prepare('INSERT INTO settings (id, data) VALUES (1, ?)').run(JSON.stringify(DEFAULT_SETTINGS));
+  }
+
+  migrateBrandName();
+}
+
+/* یک‌بار نام قدیمی برند (آرکا) را در تنظیمات ذخیره‌شده به نام جدید تغییر می‌دهد. */
+function migrateBrandName() {
+  if (metaGet('brand_name_v2')) return;
+  const stored = getSettings();
+  const fixed = JSON.parse(JSON.stringify(stored).replace(/آرکا/g, 'آسانسورتو'));
+  if (fixed.email === 'sales@arca-parts.ir') fixed.email = 'sales@asansortoo.ir';
+  db.prepare('UPDATE settings SET data = ? WHERE id = 1').run(JSON.stringify(fixed));
+  metaSet('brand_name_v2', '1');
+}
+
+/* ---------------- reads ---------------- */
+
+export function getSettings() {
+  const row = db.prepare('SELECT data FROM settings WHERE id = 1').get();
+  let stored = {};
+  try {
+    stored = row ? JSON.parse(row.data) : {};
+  } catch {
+    stored = {};
+  }
+  return { ...DEFAULT_SETTINGS, ...stored };
+}
+
+export function getCategories() {
+  return db.prepare('SELECT key, name FROM categories ORDER BY sort, key').all().map((row) => ({ key: row.key, name: row.name }));
+}
+
+export function getProducts() {
+  return db
+    .prepare('SELECT data FROM products ORDER BY sort, id')
+    .all()
+    .map((row) => JSON.parse(row.data));
+}
+
+export function getProduct(id) {
+  const row = db.prepare('SELECT data FROM products WHERE id = ?').get(id);
+  return row ? JSON.parse(row.data) : null;
+}
+
+export function putProduct(product) {
+  const existing = getProduct(product.id);
+  const sort = existing?.sort ?? (db.prepare('SELECT COALESCE(MAX(sort), 0) + 1 AS s FROM products').get().s || 0);
+  /* ویرایش جزئی نباید فیلدهای دیگر قطعه را پاک کند */
+  const merged = existing ? { ...existing, ...product } : product;
+  const clean = normalizeProduct(merged, sort);
+  db.prepare('INSERT OR REPLACE INTO products (id, data, sort, updated_at) VALUES (?, ?, ?, ?)').run(
+    clean.id,
+    JSON.stringify(clean),
+    sort,
+    new Date().toISOString()
+  );
+  return clean;
+}
+
+export function deleteProduct(id) {
+  return db.prepare('DELETE FROM products WHERE id = ?').run(id).changes > 0;
+}
+
+export function setCategories(list) {
+  const insert = db.prepare('INSERT OR REPLACE INTO categories (key, name, sort) VALUES (?, ?, ?)');
+  list.forEach((category, index) => insert.run(category.key, category.name, index));
+  return getCategories();
+}
+
+export function deleteCategory(key) {
+  return db.prepare('DELETE FROM categories WHERE key = ?').run(key).changes > 0;
+}
+
+export function saveSettings(settings) {
+  const merged = { ...getSettings(), ...settings };
+  db.prepare('UPDATE settings SET data = ? WHERE id = 1').run(JSON.stringify(merged));
+  return merged;
+}
+
+/* ---------------- orders ---------------- */
+
+const normalizePhone = (phone) => toLatinDigits(phone).replace(/[^\d+]/g, '').replace(/^\+98/, '0');
+
+export function createOrder({ name, phone, city, address, postal, note, shipping, items }) {
+  const products = new Map(getProducts().map((p) => [p.id, p]));
+  const cleanItems = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    const product = products.get(item.id);
+    if (!product || product.inquiry) continue;
+    const qty = Math.max(1, Math.min(99, Number(item.qty) || 1));
+    cleanItems.push({
+      id: product.id,
+      name: product.name,
+      sku: product.sku || '',
+      unit: product.unit || 'عدد',
+      price: product.price,
+      qty,
+      color: item.color || product.model?.color || null,
+    });
+  }
+  if (!cleanItems.length) throw new ApiError(400, 'سبد خرید خالی است یا همهٔ اقلام استعلامی هستند.');
+
+  const total = cleanItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const code = `ARC-${Date.now().toString(36).slice(-5).toUpperCase()}${Math.floor(Math.random() * 9)}`;
+  const order = {
+    code,
+    at: new Date().toISOString(),
+    status: 'new',
+    name: String(name || '').trim().slice(0, 80),
+    phone: String(phone || '').trim().slice(0, 20),
+    phoneKey: normalizePhone(phone),
+    city: String(city || '').trim().slice(0, 60),
+    address: String(address || '').trim().slice(0, 500),
+    postal: String(postal || '').trim().slice(0, 20),
+    note: String(note || '').trim().slice(0, 500),
+    shipping: String(shipping || 'pist').slice(0, 20),
+    items: cleanItems,
+    total,
+  };
+  if (!order.name || !order.phone) throw new ApiError(400, 'نام و شماره تماس الزامی است.');
+  db.prepare('INSERT INTO orders (code, at, status, data) VALUES (?, ?, ?, ?)').run(
+    order.code,
+    order.at,
+    order.status,
+    JSON.stringify(order)
+  );
+  return order;
+}
+
+export function listOrders() {
+  return db
+    .prepare('SELECT data FROM orders ORDER BY at DESC')
+    .all()
+    .map((row) => JSON.parse(row.data));
+}
+
+export function setOrderStatus(code, status) {
+  const row = db.prepare('SELECT data FROM orders WHERE code = ?').get(code);
+  if (!row) return null;
+  const order = { ...JSON.parse(row.data), status };
+  db.prepare('UPDATE orders SET status = ?, data = ? WHERE code = ?').run(status, JSON.stringify(order), code);
+  return order;
+}
+
+export function removeOrder(code) {
+  return db.prepare('DELETE FROM orders WHERE code = ?').run(code).changes > 0;
+}
+
+export function trackOrder(code, phone) {
+  const row = db.prepare('SELECT data FROM orders WHERE code = ?').get(String(code || '').trim().toUpperCase());
+  if (!row) return null;
+  const order = JSON.parse(row.data);
+  if (order.phoneKey !== normalizePhone(phone)) return null;
+  return order;
+}
+
+/* ---------------- messages / newsletter ---------------- */
+
+export function createMessage({ kind, name, phone, email, productId, productName, qty, text }) {
+  const id = crypto.randomBytes(8).toString('hex');
+  const message = {
+    id,
+    at: new Date().toISOString(),
+    kind: kind === 'inquiry' ? 'inquiry' : 'contact',
+    name: String(name || '').trim().slice(0, 80),
+    phone: String(phone || '').trim().slice(0, 20),
+    email: String(email || '').trim().slice(0, 120),
+    productId: productId ? String(productId).slice(0, 80) : null,
+    productName: productName ? String(productName).slice(0, 200) : null,
+    qty: Math.max(1, Math.min(999, Number(qty) || 1)),
+    text: String(text || '').trim().slice(0, 1000),
+    handled: false,
+  };
+  if (!message.name || !message.phone) throw new ApiError(400, 'نام و شماره تماس الزامی است.');
+  db.prepare('INSERT INTO messages (id, at, kind, handled, data) VALUES (?, ?, ?, 0, ?)').run(
+    id,
+    message.at,
+    message.kind,
+    JSON.stringify(message)
+  );
+  return message;
+}
+
+export function listMessages() {
+  return db
+    .prepare('SELECT data FROM messages ORDER BY at DESC')
+    .all()
+    .map((row) => JSON.parse(row.data));
+}
+
+export function setMessageHandled(id, handled) {
+  const row = db.prepare('SELECT data FROM messages WHERE id = ?').get(id);
+  if (!row) return null;
+  const message = { ...JSON.parse(row.data), handled: Boolean(handled) };
+  db.prepare('UPDATE messages SET handled = ?, data = ? WHERE id = ?').run(handled ? 1 : 0, JSON.stringify(message), id);
+  return message;
+}
+
+export function removeMessage(id) {
+  return db.prepare('DELETE FROM messages WHERE id = ?').run(id).changes > 0;
+}
+
+export function addSubscriber(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) throw new ApiError(400, 'ایمیل معتبر نیست.');
+  db.prepare('INSERT OR IGNORE INTO subscribers (email, at) VALUES (?, ?)').run(clean, new Date().toISOString());
+  return clean;
+}
+
+export function listSubscribers() {
+  return db.prepare('SELECT email, at FROM subscribers ORDER BY at DESC').all();
+}
+
+export function removeSubscriber(email) {
+  return db.prepare('DELETE FROM subscribers WHERE email = ?').run(email).changes > 0;
+}
+
+/* ---------------- sessions ---------------- */
+
+export function createSession() {
+  const token = crypto.randomBytes(24).toString('hex');
+  const expires = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  db.prepare('INSERT INTO sessions (token, at, expires) VALUES (?, ?, ?)').run(token, new Date().toISOString(), expires);
+  return token;
+}
+
+export function sessionValid(token) {
+  if (!token) return false;
+  const row = db.prepare('SELECT expires FROM sessions WHERE token = ?').get(token);
+  if (!row) return false;
+  if (row.expires < Date.now()) {
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    return false;
+  }
+  return true;
+}
+
+export function destroySession(token) {
+  db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+}
+
+export function checkPassword(password) {
+  return verifyPassword(password, metaGet('admin_password'));
+}
+
+export function changePassword(password) {
+  if (String(password).length < 6) throw new ApiError(400, 'رمز جدید باید حداقل ۶ کاراکتر باشد.');
+  metaSet('admin_password', hashPassword(password));
+  db.exec('DELETE FROM sessions');
+}
+
+export function getMeta() {
+  return {
+    seedVersion: Number(metaGet('seed_version')) || 0,
+    startedAt: metaGet('started_at'),
+  };
+}
+
+/* ---------------- backup / reset ---------------- */
+
+export function backup() {
+  return {
+    exportedAt: new Date().toISOString(),
+    products: getProducts(),
+    categories: getCategories(),
+    settings: getSettings(),
+    orders: listOrders(),
+    messages: listMessages(),
+    subscribers: listSubscribers(),
+  };
+}
+
+export function resetStore() {
+  db.exec('DELETE FROM orders; DELETE FROM messages; DELETE FROM subscribers; DELETE FROM products; DELETE FROM categories; DELETE FROM settings;');
+  metaSet('seed_version', 0);
+  ensureSeed();
+  return { ok: true };
+}
+
+/* ---------------- errors ---------------- */
+
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export { normalizePhone };

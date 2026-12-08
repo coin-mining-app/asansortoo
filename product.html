@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>مشخصات قطعه | آسانسورتو</title>
+    <meta name="description" content="مشخصات فنی، مدل سه‌بعدی، موجودی و قیمت قطعات آسانسور آسانسورتو." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true">
+      <span class="orb orb-a"></span>
+      <span class="orb orb-b"></span>
+      <span class="grain"></span>
+    </div>
+
+    <header class="nav">
+      <a class="brand" href="/index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 2 29 9v14l-13 7L3 23V9z" stroke="currentColor" stroke-width="1.4" />
+            <path d="M16 9.5 22 13v7l-6 3.5L10 20v-7z" fill="currentColor" opacity=".35" />
+          </svg>
+        </span>
+        <span class="brand-text"><b data-brand>آسانسورتو</b><small data-brand-sub>قطعات آسانسور</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="/index.html">خانه</a>
+        <a href="/index.html#catalog">قطعات</a>
+        <a href="/about.html">درباره ما</a>
+        <a href="/contact.html">تماس</a>
+        <a href="/track.html">پیگیری سفارش</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn ghost small" data-open-cart>سبد خرید <span class="count" data-cart-count>۰</span></button>
+        <a class="btn gold small" href="/admin.html">پنل ادمین</a>
+      </div>
+      <button class="menu-btn" id="menu-btn" aria-label="منو"><span></span><span></span></button>
+    </header>
+
+    <div class="mobile-menu" id="mobile-menu">
+      <a href="/index.html">خانه</a>
+      <a href="/index.html#catalog">قطعات</a>
+      <a href="/about.html">درباره ما</a>
+      <a href="/contact.html">تماس</a>
+      <a href="/track.html">پیگیری سفارش</a>
+      <button class="btn gold small" data-open-cart>سبد خرید</button>
+    </div>
+
+    <main class="page">
+      <div class="wrap">
+        <nav class="crumbs" aria-label="مسیر صفحه">
+          <a href="/index.html">خانه</a>
+          <span>›</span>
+          <a href="/index.html#catalog" id="crumb-cat">قطعات</a>
+          <span>›</span>
+          <b id="crumb-name">قطعه</b>
+        </nav>
+
+        <div id="product-root" class="product-layout">
+          <div class="product-media">
+            <div class="media-stage">
+              <div id="pv-canvas" class="stage-canvas"></div>
+              <img id="pv-image" class="media-image" alt="" hidden />
+              <div class="viewer-chip" id="pv-sku">—</div>
+              <div class="viewer-hint" id="pv-hint">برای چرخش بکشید</div>
+            </div>
+            <div class="media-tools">
+              <div class="swatch-row wrap" id="pv-colors"></div>
+              <button class="chip-btn active" id="pv-spin" type="button">چرخش خودکار</button>
+            </div>
+          </div>
+
+          <div class="product-info">
+            <span class="eyebrow"><i></i> <span id="pv-cat">قطعه</span></span>
+            <h1 id="pv-name">—</h1>
+            <div class="product-meta">
+              <span class="sku">کد: <b id="pv-sku-text">—</b></span>
+              <span class="stock-pill" id="pv-stock"></span>
+            </div>
+            <p class="muted" id="pv-desc"></p>
+
+            <div class="price-box">
+              <b id="pv-price">—</b>
+              <small id="pv-unit">عدد</small>
+            </div>
+
+            <ul class="feat-list" id="pv-features"></ul>
+
+            <div class="buy-row">
+              <div class="qty">
+                <button type="button" id="pv-minus" aria-label="کمتر">−</button>
+                <b id="pv-qty">۱</b>
+                <button type="button" id="pv-plus" aria-label="بیشتر">+</button>
+              </div>
+              <button class="btn gold" id="pv-add">افزودن به سبد خرید</button>
+              <button class="btn ghost" id="pv-inquiry">استعلام قیمت</button>
+            </div>
+            <button class="btn ghost full" id="pv-buy">خرید سریع و تکمیل سفارش</button>
+
+            <div class="trust-row">
+              <div><span>🚚</span><b>ارسال سراسر کشور</b><small>تهران همان‌روز</small></div>
+              <div><span>🛡</span><b>ضمانت اصالت</b><small>فاکتور رسمی</small></div>
+              <div><span>☎</span><b>پشتیبانی فنی</b><small data-phone>۰۲۱-۸۸۸۸۰۰۰۰</small></div>
+            </div>
+          </div>
+        </div>
+
+        <section class="product-detail-grid">
+          <div class="panel-card">
+            <div class="panel-head"><h3>مشخصات فنی</h3><span class="fine" id="spec-count"></span></div>
+            <div class="spec-table" id="pv-specs"></div>
+          </div>
+          <div class="panel-card">
+            <div class="panel-head"><h3>توضیحات و شرایط</h3></div>
+            <p class="muted" id="pv-long"></p>
+            <details class="acc" open>
+              <summary>ارسال و تحویل</summary>
+              <p id="ship-text"></p>
+            </details>
+            <details class="acc">
+              <summary>گارانتی</summary>
+              <p id="warranty-text"></p>
+            </details>
+            <details class="acc">
+              <summary>شرایط مرجوعی</summary>
+              <p id="returns-text"></p>
+            </details>
+          </div>
+        </section>
+
+        <section class="related-block" id="related-block" hidden>
+          <div class="section-head">
+            <div>
+              <span class="eyebrow"><i></i> قطعات مرتبط</span>
+              <h2>از همین دسته</h2>
+            </div>
+          </div>
+          <div class="grid" id="related-grid"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M16 2 29 9v14l-13 7L3 23V9z" stroke="currentColor" stroke-width="1.4" /></svg>
+          </span>
+          <span class="brand-text"><b data-brand>آسانسورتو</b><small data-brand-sub>قطعات آسانسور</small></span>
+        </div>
+        <nav class="footer-links">
+          <a href="/about.html">درباره ما</a>
+          <a href="/contact.html">تماس</a>
+          <a href="/track.html">پیگیری سفارش</a>
+        </nav>
+        <p>فروشگاه قطعات آسانسور با نمایش سه‌بعدی. © <span data-year></span> آسانسورتو.</p>
+      </div>
+    </footer>
+
+    <!-- inquiry modal -->
+    <div class="modal" id="inquiry-modal" aria-hidden="true">
+      <div class="modal-backdrop" data-close-inquiry></div>
+      <form class="modal-panel form-panel" id="inquiry-form">
+        <button class="modal-close" type="button" data-close-inquiry aria-label="بستن">×</button>
+        <span class="eyebrow"><i></i> استعلام قیمت</span>
+        <h2>قیمت روز را برایتان اعلام می‌کنیم</h2>
+        <p class="fine" id="inquiry-product">—</p>
+        <div class="field-row">
+          <div class="field">
+            <label for="i-name">نام و نام خانوادگی</label>
+            <input id="i-name" required placeholder="نام شما" />
+          </div>
+          <div class="field">
+            <label for="i-phone">شماره تماس</label>
+            <input id="i-phone" required inputmode="tel" placeholder="۰۹۱۲…" />
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="i-qty">تعداد</label>
+            <input id="i-qty" type="number" min="1" value="1" />
+          </div>
+          <div class="field">
+            <label for="i-city">شهر</label>
+            <input id="i-city" placeholder="مثلاً اصفهان" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="i-note">توضیح (مدل آسانسور، تعداد توقف، بار نامی…)</label>
+          <textarea id="i-note" rows="2" placeholder="اختیاری"></textarea>
+        </div>
+        <button class="btn gold full" type="submit">ارسال درخواست</button>
+        <p class="fine" id="inquiry-status">درخواست شما در پنل فروشگاه ثبت می‌شود و کارشناس تماس می‌گیرد.</p>
+      </form>
+    </div>
+
+    <div class="toasts" id="toasts"></div>
+    <script type="module" src="/src/product.js"></script>
+  </body>
+</html>

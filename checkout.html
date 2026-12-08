@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>تکمیل سفارش | آسانسورتو</title>
+    <meta name="description" content="ثبت سفارش قطعات آسانسور آسانسورتو و انتخاب روش ارسال." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true">
+      <span class="orb orb-a"></span>
+      <span class="orb orb-b"></span>
+      <span class="grain"></span>
+    </div>
+
+    <header class="nav">
+      <a class="brand" href="/index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 2 29 9v14l-13 7L3 23V9z" stroke="currentColor" stroke-width="1.4" />
+            <path d="M16 9.5 22 13v7l-6 3.5L10 20v-7z" fill="currentColor" opacity=".35" />
+          </svg>
+        </span>
+        <span class="brand-text"><b data-brand>آسانسورتو</b><small data-brand-sub>قطعات آسانسور</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="/index.html">خانه</a>
+        <a href="/index.html#catalog">قطعات</a>
+        <a href="/about.html">درباره ما</a>
+        <a href="/contact.html">تماس</a>
+        <a href="/track.html">پیگیری سفارش</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn ghost small" data-open-cart>سبد خرید <span class="count" data-cart-count>۰</span></button>
+      </div>
+      <button class="menu-btn" id="menu-btn" aria-label="منو"><span></span><span></span></button>
+    </header>
+
+    <div class="mobile-menu" id="mobile-menu">
+      <a href="/index.html">خانه</a>
+      <a href="/index.html#catalog">قطعات</a>
+      <a href="/about.html">درباره ما</a>
+      <a href="/contact.html">تماس</a>
+      <a href="/track.html">پیگیری سفارش</a>
+      <button class="btn gold small" data-open-cart>سبد خرید</button>
+    </div>
+
+    <main class="page">
+      <div class="wrap">
+        <div class="page-head">
+          <div>
+            <span class="eyebrow"><i></i> ثبت سفارش</span>
+            <h1>تکمیل سفارش</h1>
+            <p>اطلاعات تحویل را وارد کنید؛ سفارش شما در پنل فروشگاه ثبت و برای تأیید با شما تماس گرفته می‌شود.</p>
+          </div>
+          <a class="link-btn" href="/index.html#catalog">افزودن قطعهٔ دیگر →</a>
+        </div>
+
+        <div class="checkout-layout" id="checkout-layout">
+          <form class="panel-card checkout-form" id="checkout-form" novalidate>
+            <div class="panel-head"><h3>اطلاعات گیرنده</h3></div>
+            <div class="field-row">
+              <div class="field">
+                <label for="c-name">نام و نام خانوادگی *</label>
+                <input id="c-name" required autocomplete="name" placeholder="نام شما" />
+              </div>
+              <div class="field">
+                <label for="c-phone">شماره موبایل *</label>
+                <input id="c-phone" required inputmode="tel" autocomplete="tel" placeholder="۰۹۱۲…" />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="c-city">شهر *</label>
+                <input id="c-city" required placeholder="مثلاً تهران" />
+              </div>
+              <div class="field">
+                <label for="c-postal">کد پستی</label>
+                <input id="c-postal" inputmode="numeric" placeholder="۱۰ رقم" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="c-address">آدرس کامل تحویل *</label>
+              <textarea id="c-address" rows="2" required placeholder="خیابان، پلاک، واحد"></textarea>
+            </div>
+
+            <div class="panel-head" style="margin-top: 8px"><h3>روش ارسال</h3></div>
+            <div class="shipping-options">
+              <label class="ship-option">
+                <input type="radio" name="shipping" value="pist" checked />
+                <span><b>پست پیشتاز</b><small>۲ تا ۴ روز کاری • شهرستان‌ها</small></span>
+              </label>
+              <label class="ship-option">
+                <input type="radio" name="shipping" value="peyk" />
+                <span><b>پیک تهران</b><small>همان‌روز یا روز کاری بعد</small></span>
+              </label>
+              <label class="ship-option">
+                <input type="radio" name="shipping" value="bar" />
+                <span><b>باربری</b><small>قطعات سنگین مثل ریل و موتور</small></span>
+              </label>
+            </div>
+
+            <div class="field">
+              <label for="c-note">توضیحات سفارش</label>
+              <textarea id="c-note" rows="2" placeholder="مدل آسانسور، نیاز به فاکتور رسمی، خرید عمده…"></textarea>
+            </div>
+
+            <button class="btn gold full" type="submit" id="checkout-submit">ثبت نهایی سفارش</button>
+            <p class="fine">با ثبت سفارش، همکاران ما برای تأیید موجودی، هزینهٔ ارسال و نحوهٔ پرداخت تماس می‌گیرند.</p>
+          </form>
+
+          <aside class="panel-card checkout-summary">
+            <div class="panel-head"><h3>خلاصهٔ سفارش</h3><span class="fine" id="summary-count"></span></div>
+            <div class="summary-items" id="summary-items"></div>
+            <p class="fine warn-line" id="summary-warn" hidden>
+              قطعات «قیمت استعلامی» در سفارش آنلاین ثبت نمی‌شوند؛ برای آن‌ها کارشناس فروش جداگانه تماس می‌گیرد.
+            </p>
+            <div class="summary-row"><span>جمع کالاها</span><b id="summary-total">۰ تومان</b></div>
+            <div class="summary-row"><span>هزینهٔ ارسال</span><b class="fine">پس از تأیید</b></div>
+            <div class="summary-row total"><span>مبلغ قابل پرداخت</span><b id="summary-payable">۰ تومان</b></div>
+            <p class="fine">پرداخت پس از تأیید سفارش و به‌صورت کارت‌به‌کارت یا فاکتور رسمی انجام می‌شود.</p>
+          </aside>
+        </div>
+
+        <section class="order-success" id="order-success" hidden>
+          <div class="success-icon">✓</div>
+          <h2>سفارش شما ثبت شد</h2>
+          <p>کد سفارش: <b id="success-code">—</b></p>
+          <p class="muted" id="success-text"></p>
+          <div class="success-actions">
+            <a class="btn gold" id="success-track" href="/track.html">پیگیری سفارش</a>
+            <a class="btn ghost" href="/index.html#catalog">ادامهٔ خرید</a>
+          </div>
+        </section>
+
+        <div class="empty" id="checkout-empty" hidden>
+          سبد خرید شما خالی است. <a class="link-btn" href="/index.html#catalog">مشاهدهٔ قطعات فروشگاه</a>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M16 2 29 9v14l-13 7L3 23V9z" stroke="currentColor" stroke-width="1.4" /></svg>
+          </span>
+          <span class="brand-text"><b data-brand>آسانسورتو</b><small data-brand-sub>قطعات آسانسور</small></span>
+        </div>
+        <nav class="footer-links">
+          <a href="/about.html">درباره ما</a>
+          <a href="/contact.html">تماس</a>
+          <a href="/track.html">پیگیری سفارش</a>
+        </nav>
+        <p>فروشگاه قطعات آسانسور با نمایش سه‌بعدی. © <span data-year></span> آسانسورتو.</p>
+      </div>
+    </footer>
+
+    <div class="toasts" id="toasts"></div>
+    <script type="module" src="/src/checkout.js"></script>
+  </body>
+</html>

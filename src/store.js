@@ -1,0 +1,220 @@
+/* =========================================================
+   دادهٔ فروشگاه — از سرور خوانده می‌شود و بین صفحه‌ها مشترک است
+   ========================================================= */
+import { api, setToken, getToken } from './api.js';
+import {
+  DEFAULT_SETTINGS,
+  SEED_CATEGORIES,
+  KIND_LABELS,
+  KIND_OPTIONS,
+  ORDER_STATUSES,
+  money,
+  faNum,
+} from './defaults.js';
+
+export { DEFAULT_SETTINGS, SEED_CATEGORIES, KIND_LABELS, KIND_OPTIONS, ORDER_STATUSES, money, faNum };
+
+const shop = {
+  products: [],
+  categories: SEED_CATEGORIES.map((category) => ({ ...category })),
+  settings: { ...DEFAULT_SETTINGS },
+  loaded: false,
+};
+
+export function state() {
+  return shop;
+}
+
+/* ---------------- public ---------------- */
+
+export async function loadShop() {
+  const data = await api('/shop');
+  shop.products = (data.products || []).map((product) => ({ ...product, image: product.image || null }));
+  shop.categories = Array.isArray(data.categories) && data.categories.length ? data.categories : SEED_CATEGORIES.map((c) => ({ ...c }));
+  shop.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+  shop.loaded = true;
+  return shop;
+}
+
+export async function loadProduct(id) {
+  return api(`/products/${encodeURIComponent(id)}`);
+}
+
+export function categoryName(key) {
+  return shop.categories.find((category) => category.key === key)?.name || 'سایر';
+}
+
+export function productById(id) {
+  return shop.products.find((product) => product.id === id) || null;
+}
+
+export function productCountByCategory(key) {
+  return shop.products.filter((product) => product.category === key).length;
+}
+
+export function makeId(prefix = 'pt') {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/* جست‌وجوی فارسی‌پسند: ی/ي، ک/ك، نیم‌فاصله و ارقام فارسی/عربی */
+const DIGITS = { '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9', '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9' };
+
+export function normalize(input) {
+  return String(input ?? '')
+    .replace(/[۰-۹٠-٩]/g, (digit) => DIGITS[digit] || digit)
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[\u200c\u200f\u200e]/g, ' ')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/[^\w\u0600-\u06FF.+/ -]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+export function searchText(product) {
+  const specs = (product.specs || []).map(([key, value]) => `${key} ${value}`).join(' ');
+  return normalize(
+    `${product.name || ''} ${product.sku || ''} ${product.desc || ''} ${categoryName(product.category)} ${specs} ${(product.features || []).join(' ')}`
+  );
+}
+
+export function stockInfo(stock) {
+  const count = Number(stock) || 0;
+  if (count <= 0) return { cls: 'out', text: 'ناموجود' };
+  if (count <= 5) return { cls: 'low', text: `تنها ${faNum(count)} ${'عدد'}` };
+  return { cls: '', text: 'موجود در انبار' };
+}
+
+/* ---------------- auth ---------------- */
+
+export const hasToken = () => Boolean(getToken());
+
+export async function adminLogin(password) {
+  const data = await api('/auth/login', { method: 'POST', body: { password } });
+  setToken(data.token);
+  return data;
+}
+
+export async function adminLogout() {
+  try {
+    await api('/auth/logout', { method: 'POST', admin: true });
+  } catch {
+    /* ignore */
+  }
+  setToken('');
+}
+
+export async function adminCheck() {
+  if (!getToken()) return false;
+  try {
+    const data = await api('/auth/me', { admin: true });
+    return Boolean(data.ok);
+  } catch {
+    return false;
+  }
+}
+
+export async function adminChangePassword(password) {
+  await api('/admin/password', { method: 'POST', body: { password }, admin: true });
+  setToken('');
+}
+
+/* ---------------- admin data ---------------- */
+
+export async function adminLoad() {
+  const data = await api('/admin/catalog', { admin: true });
+  shop.products = data.products || [];
+  shop.categories = data.categories?.length ? data.categories : SEED_CATEGORIES.map((c) => ({ ...c }));
+  shop.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+  shop.loaded = true;
+  return {
+    products: shop.products,
+    categories: shop.categories,
+    settings: shop.settings,
+    orders: data.orders || [],
+    messages: data.messages || [],
+    subscribers: data.subscribers || [],
+  };
+}
+
+export async function adminSaveProduct(product) {
+  const exists = Boolean(productById(product.id));
+  const data = await api(exists ? `/admin/products/${encodeURIComponent(product.id)}` : '/admin/products', {
+    method: exists ? 'PUT' : 'POST',
+    body: product,
+    admin: true,
+  });
+  const saved = data.product;
+  const index = shop.products.findIndex((item) => item.id === saved.id);
+  if (index >= 0) shop.products[index] = saved;
+  else shop.products.unshift(saved);
+  return saved;
+}
+
+export async function adminDeleteProduct(id) {
+  await api(`/admin/products/${encodeURIComponent(id)}`, { method: 'DELETE', admin: true });
+  shop.products = shop.products.filter((product) => product.id !== id);
+}
+
+export async function adminSaveCategories(list) {
+  const data = await api('/admin/categories', { method: 'PUT', body: { categories: list }, admin: true });
+  shop.categories = data.categories || list;
+  return shop.categories;
+}
+
+export async function adminDeleteCategory(key) {
+  await api(`/admin/categories/${encodeURIComponent(key)}`, { method: 'DELETE', admin: true });
+  shop.categories = shop.categories.filter((category) => category.key !== key);
+}
+
+export async function adminSaveSettings(settings) {
+  const data = await api('/admin/settings', { method: 'PUT', body: { settings }, admin: true });
+  shop.settings = { ...DEFAULT_SETTINGS, ...data.settings };
+  return shop.settings;
+}
+
+export async function adminOrders() {
+  const data = await api('/admin/orders', { admin: true });
+  return data.orders || [];
+}
+
+export async function adminSetOrderStatus(code, status) {
+  const data = await api(`/admin/orders/${encodeURIComponent(code)}`, { method: 'PATCH', body: { status }, admin: true });
+  return data.order;
+}
+
+export async function adminDeleteOrder(code) {
+  await api(`/admin/orders/${encodeURIComponent(code)}`, { method: 'DELETE', admin: true });
+}
+
+export async function adminMessages() {
+  const data = await api('/admin/messages', { admin: true });
+  return { messages: data.messages || [], subscribers: data.subscribers || [] };
+}
+
+export async function adminSetMessageHandled(id, handled) {
+  const data = await api(`/admin/messages/${encodeURIComponent(id)}`, { method: 'PATCH', body: { handled }, admin: true });
+  return data.message;
+}
+
+export async function adminDeleteMessage(id) {
+  await api(`/admin/messages/${encodeURIComponent(id)}`, { method: 'DELETE', admin: true });
+}
+
+export async function adminDeleteSubscriber(email) {
+  await api(`/admin/subscribers/${encodeURIComponent(email)}`, { method: 'DELETE', admin: true });
+}
+
+export async function adminBackup() {
+  return api('/admin/backup', { admin: true });
+}
+
+export async function adminReset() {
+  await api('/admin/reset', { method: 'POST', admin: true });
+}
+
+export async function uploadImage(dataUrl) {
+  const data = await api('/admin/uploads', { method: 'POST', body: { dataUrl }, admin: true });
+  return data.url;
+}

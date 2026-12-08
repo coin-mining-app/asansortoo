@@ -1,0 +1,55 @@
+/* ============ پنل ادمین: عکس محصول، سفارش‌ها و درخواست‌ها ============ */
+
+.table-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.table-foot .fine { margin: 0; }
+
+.order-row { align-items: flex-start; }
+.order-row .row-main small { display: block; }
+.order-note { color: var(--gold-2) !important; }
+.order-row .row-actions { margin-top: 2px; }
+
+.message-row { align-items: flex-start; }
+.message-row .message-text {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #b9c2cd;
+  line-height: 1.9;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+}
+.message-actions { align-items: center; flex-wrap: wrap; margin-top: 4px; }
+
+/* image uploader */
+.image-uploader {
+  border: 1px dashed rgba(220, 181, 109, 0.3);
+  border-radius: 14px;
+  padding: 12px;
+  background: rgba(220, 181, 109, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.iu-preview {
+  min-height: 120px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  overflow: hidden;
+}
+.iu-preview img { max-height: 180px; width: auto; border-radius: 10px; object-fit: contain; }
+.iu-preview .fine { text-align: center; }
+.iu-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.iu-actions label.btn { cursor: pointer; }
+.image-uploader .fine { margin: 0; }
+
+/* editor preview is sticky-ish and must keep canvas sizing */
+.editor-preview .preview-canvas { position: relative; }
+
+@media (max-width: 700px) {
+  .message-actions { width: 100%; }
+}

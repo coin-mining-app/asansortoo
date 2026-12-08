@@ -1,0 +1,194 @@
+/* ============ storefront extras (parts shop) ============ */
+
+.categories {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: clamp(20px, 3vw, 40px) clamp(18px, 4vw, 60px) 0;
+}
+
+.category-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+.category-card {
+  text-align: right;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.22s, border-color 0.22s, background 0.22s;
+}
+.category-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(220, 181, 109, 0.35);
+}
+.category-card.active {
+  border-color: rgba(220, 181, 109, 0.6);
+  background: linear-gradient(160deg, rgba(220, 181, 109, 0.16), rgba(255, 255, 255, 0.02));
+}
+.category-card .cat-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  color: var(--gold-2);
+  background: rgba(220, 181, 109, 0.12);
+  border: 1px solid rgba(220, 181, 109, 0.26);
+  margin-bottom: 6px;
+}
+.category-card b { font-size: 14px; }
+.category-card small { color: var(--muted); font-size: 11.5px; }
+
+/* product cards */
+.card-media { aspect-ratio: 1 / 0.95; }
+.card-media img { padding: 6px; }
+.card-body h3 { font-size: 16px; line-height: 1.55; }
+.sku { font-size: 11px; color: #7e8896; letter-spacing: 0.04em; }
+.stock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(106, 217, 200, 0.35);
+  color: #9ff0e2;
+  background: rgba(106, 217, 200, 0.1);
+  white-space: nowrap;
+}
+.stock-pill.low {
+  border-color: rgba(220, 181, 109, 0.4);
+  color: var(--gold-2);
+  background: rgba(220, 181, 109, 0.1);
+}
+.stock-pill.out {
+  border-color: rgba(255, 122, 122, 0.4);
+  color: #ffb4b4;
+  background: rgba(255, 122, 122, 0.08);
+}
+.price-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.price-line b { font-size: 18px; color: var(--gold-2); }
+.price-line small { color: var(--muted); font-size: 12px; }
+
+.feat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #c3cbd5;
+}
+.feat-list li {
+  position: relative;
+  padding-inline-start: 20px;
+}
+.feat-list li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--gold);
+  opacity: 0.8;
+}
+.feat-list:empty { display: none; }
+
+.qty-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: #9aa4b0;
+}
+.qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+}
+.qty button {
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: transparent;
+  color: #e6ebf1;
+  font-size: 17px;
+  line-height: 1;
+}
+.qty button:hover { background: rgba(255, 255, 255, 0.08); }
+.qty b {
+  min-width: 34px;
+  text-align: center;
+  font-size: 13px;
+  color: #f2f4f7;
+}
+
+.sort-select {
+  width: auto;
+  min-width: 160px;
+  height: 46px;
+}
+
+.viewer-panel .viewer-side { overflow: auto; gap: 14px; }
+
+/* جدول مشخصات فنی در پنجرهٔ محصول */
+.spec-block[hidden] { display: none; }
+.spec-block h4 {
+  margin: 12px 0 7px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.spec-table { display: grid; gap: 6px; }
+.spec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 11px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.spec-row span { color: var(--muted); }
+.spec-row b { font-weight: 600; color: #e8edf3; text-align: left; }
+@media (max-width: 520px) {
+  .spec-row { font-size: 12px; padding: 7px 10px; }
+}
+
+.cart-line { display: flex; flex-direction: column; gap: 2px; }
+.quote-item .qi-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.quote-item .qi-actions .qty { transform: scale(0.86); transform-origin: center; }
+.quote-item .qi-actions .qty button { width: 28px; height: 28px; font-size: 15px; }
+.quote-item .qi-actions .qty b { min-width: 26px; font-size: 12px; }
+
+@media (max-width: 520px) {
+  .price-line b { font-size: 16px; }
+  .sort-select { width: 100%; }
+}

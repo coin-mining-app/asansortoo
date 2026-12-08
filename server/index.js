@@ -1,0 +1,420 @@
+/* =========================================================
+   سرور فروشگاه آسانسورتو: API + فایل‌های آپلودی + سرویس بیلد
+   اجرا: node server/index.js   (پیش‌فرض روی پورت ۸۷۸۷)
+   ========================================================= */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {
+  db,
+  UPLOAD_DIR,
+  ApiError,
+  ensureSeed,
+  getSettings,
+  getCategories,
+  getProducts,
+  getProduct,
+  putProduct,
+  deleteProduct,
+  setCategories,
+  deleteCategory,
+  saveSettings,
+  createOrder,
+  listOrders,
+  setOrderStatus,
+  removeOrder,
+  trackOrder,
+  createMessage,
+  listMessages,
+  setMessageHandled,
+  removeMessage,
+  addSubscriber,
+  listSubscribers,
+  removeSubscriber,
+  createSession,
+  sessionValid,
+  destroySession,
+  checkPassword,
+  changePassword,
+  backup,
+  resetStore,
+} from './db.js';
+
+const PORT = Number(process.env.ARCA_API_PORT || process.env.PORT || 8787);
+const HOST = process.env.HOST || '0.0.0.0';
+const DIST = path.resolve('dist');
+const MAX_BODY = 8 * 1024 * 1024;
+
+ensureSeed();
+
+/* ---------------- tiny helpers ---------------- */
+
+const send = (res, status, payload, headers = {}) => {
+  const body = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...headers,
+  });
+  res.end(body);
+};
+
+const readBody = (req) =>
+  new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        reject(new ApiError(413, 'حجم درخواست زیاد است.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new ApiError(400, 'داده‌های ارسالی معتبر نیست.'));
+      }
+    });
+    req.on('error', reject);
+  });
+
+const bearer = (req) => {
+  const header = req.headers.authorization || '';
+  return header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+};
+
+const requireAuth = (req) => {
+  const token = bearer(req);
+  if (!sessionValid(token)) throw new ApiError(401, 'برای این کار باید وارد پنل شوید.');
+  return token;
+};
+
+/* محدودکنندهٔ سادهٔ درخواست‌ها (ضد حملهٔ رمز و اسپم فرم‌ها) */
+const limits = new Map();
+function rateLimit(key, max, windowMs) {
+  const now = Date.now();
+  const entry = limits.get(key);
+  if (!entry || entry.reset < now) {
+    limits.set(key, { count: 1, reset: now + windowMs });
+    return;
+  }
+  entry.count += 1;
+  if (entry.count > max) throw new ApiError(429, 'تعداد درخواست‌ها زیاد است؛ چند دقیقه بعد دوباره تلاش کنید.');
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, entry] of limits) if (entry.reset < now) limits.delete(key);
+}, 60_000).unref();
+
+const clientIp = (req) => (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'local';
+
+const publicProduct = (product) => ({
+  id: product.id,
+  name: product.name,
+  sku: product.sku || '',
+  category: product.category,
+  kind: product.kind,
+  price: product.price,
+  unit: product.unit || 'عدد',
+  stock: product.stock,
+  inquiry: Boolean(product.inquiry),
+  image: product.image || null,
+  desc: product.desc || '',
+  features: product.features || [],
+  specs: product.specs || [],
+  palette: product.palette || [],
+  model: product.model,
+  attrs: product.attrs || {},
+});
+
+/* ---------------- uploads ---------------- */
+
+const IMAGE_TYPES = { png: 'png', jpeg: 'jpg', jpg: 'jpg', webp: 'webp' };
+
+function saveUpload(dataUrl) {
+  const match = /^data:image\/(png|jpe?g|webp);base64,([a-zA-Z0-9+/=\s]+)$/.exec(String(dataUrl || ''));
+  if (!match) throw new ApiError(400, 'فقط تصویر PNG، JPG یا WebP قابل بارگذاری است.');
+  const ext = IMAGE_TYPES[match[1].toLowerCase()];
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length < 200) throw new ApiError(400, 'تصویر خیلی کوچک است.');
+  if (buffer.length > 3.5 * 1024 * 1024) throw new ApiError(413, 'حجم تصویر باید کمتر از ۳ مگابایت باشد.');
+  const file = `${Date.now().toString(36)}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, file), buffer);
+  return `/api/uploads/${file}`;
+}
+
+function serveUpload(req, res, file) {
+  const safe = path.basename(decodeURIComponent(file));
+  const full = path.join(UPLOAD_DIR, safe);
+  if (!full.startsWith(UPLOAD_DIR) || !fs.existsSync(full)) return send(res, 404, { error: 'تصویر پیدا نشد.' });
+  const ext = path.extname(full).toLowerCase();
+  const type = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=31536000, immutable' });
+  fs.createReadStream(full).pipe(res);
+}
+
+/* ---------------- API ---------------- */
+
+async function handleApi(req, res, url) {
+  const { pathname, searchParams } = url;
+  const method = req.method || 'GET';
+  const route = `${method} ${pathname}`;
+
+  if (route === 'GET /api/health') return send(res, 200, { ok: true, time: new Date().toISOString() });
+
+  if (route === 'GET /api/shop') {
+    return send(res, 200, {
+      products: getProducts(),
+      categories: getCategories(),
+      settings: getSettings(),
+      meta: { now: new Date().toISOString() },
+    });
+  }
+
+  if (pathname.startsWith('/api/uploads/')) return serveUpload(req, res, pathname.slice('/api/uploads/'.length));
+
+  const productMatch = pathname.match(/^\/api\/products\/([^/]+)$/);
+  if (route.startsWith('GET /api/products/') && productMatch) {
+    const product = getProduct(decodeURIComponent(productMatch[1]));
+    if (!product) throw new ApiError(404, 'قطعه پیدا نشد.');
+    const related = getProducts()
+      .filter((item) => item.id !== product.id && item.category === product.category)
+      .slice(0, 4)
+      .map(publicProduct);
+    return send(res, 200, { product: publicProduct(product), related });
+  }
+
+  if (route === 'POST /api/orders') {
+    rateLimit(`order:${clientIp(req)}`, 12, 10 * 60_000);
+    const body = await readBody(req);
+    const order = createOrder(body);
+    return send(res, 201, { ok: true, order: { code: order.code, at: order.at, total: order.total, items: order.items, status: order.status } });
+  }
+
+  if (route === 'GET /api/orders/track') {
+    const order = trackOrder(searchParams.get('code'), searchParams.get('phone'));
+    if (!order) throw new ApiError(404, 'سفارشی با این کد و شماره تماس پیدا نشد.');
+    const { phoneKey, ...safe } = order;
+    return send(res, 200, { order: safe });
+  }
+
+  if (route === 'POST /api/messages') {
+    rateLimit(`msg:${clientIp(req)}`, 10, 10 * 60_000);
+    const body = await readBody(req);
+    const message = createMessage(body);
+    return send(res, 201, { ok: true, id: message.id });
+  }
+
+  if (route === 'POST /api/newsletter') {
+    rateLimit(`news:${clientIp(req)}`, 10, 10 * 60_000);
+    const body = await readBody(req);
+    return send(res, 201, { ok: true, email: addSubscriber(body.email) });
+  }
+
+  if (route === 'POST /api/auth/login') {
+    rateLimit(`login:${clientIp(req)}`, 8, 15 * 60_000);
+    const body = await readBody(req);
+    if (!checkPassword(body.password || '')) throw new ApiError(401, 'رمز ورود اشتباه است.');
+    const token = createSession();
+    return send(res, 200, { ok: true, token });
+  }
+
+  if (route === 'POST /api/auth/logout') {
+    destroySession(bearer(req));
+    return send(res, 200, { ok: true });
+  }
+
+  if (route === 'GET /api/auth/me') {
+    return send(res, 200, { ok: sessionValid(bearer(req)) });
+  }
+
+  /* ---------- admin ---------- */
+
+  if (pathname.startsWith('/api/admin/')) {
+    requireAuth(req);
+
+    if (route === 'POST /api/admin/password') {
+      const body = await readBody(req);
+      changePassword(body.password || '');
+      return send(res, 200, { ok: true, relogin: true });
+    }
+
+    if (route === 'GET /api/admin/orders') return send(res, 200, { orders: listOrders() });
+
+    const orderMatch = pathname.match(/^\/api\/admin\/orders\/([^/]+)$/);
+    if (orderMatch && method === 'PATCH') {
+      const body = await readBody(req);
+      const order = setOrderStatus(decodeURIComponent(orderMatch[1]), body.status);
+      if (!order) throw new ApiError(404, 'سفارش پیدا نشد.');
+      return send(res, 200, { ok: true, order });
+    }
+    if (orderMatch && method === 'DELETE') {
+      removeOrder(decodeURIComponent(orderMatch[1]));
+      return send(res, 200, { ok: true });
+    }
+
+    if (route === 'GET /api/admin/messages') return send(res, 200, { messages: listMessages(), subscribers: listSubscribers() });
+
+    const messageMatch = pathname.match(/^\/api\/admin\/messages\/([^/]+)$/);
+    if (messageMatch && method === 'PATCH') {
+      const body = await readBody(req);
+      const message = setMessageHandled(decodeURIComponent(messageMatch[1]), body.handled);
+      if (!message) throw new ApiError(404, 'پیام پیدا نشد.');
+      return send(res, 200, { ok: true, message });
+    }
+    if (messageMatch && method === 'DELETE') {
+      removeMessage(decodeURIComponent(messageMatch[1]));
+      return send(res, 200, { ok: true });
+    }
+
+    const subMatch = pathname.match(/^\/api\/admin\/subscribers\/(.+)$/);
+    if (subMatch && method === 'DELETE') {
+      removeSubscriber(decodeURIComponent(subMatch[1]));
+      return send(res, 200, { ok: true });
+    }
+
+    if (route === 'GET /api/admin/catalog') {
+      return send(res, 200, {
+        products: getProducts(),
+        categories: getCategories(),
+        settings: getSettings(),
+        orders: listOrders(),
+        messages: listMessages(),
+        subscribers: listSubscribers(),
+      });
+    }
+
+    if (route === 'POST /api/admin/products') {
+      const body = await readBody(req);
+      if (!body.name) throw new ApiError(400, 'نام قطعه الزامی است.');
+      const id = body.id || `pt-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+      const product = putProduct({ ...body, id });
+      return send(res, 201, { ok: true, product });
+    }
+
+    const productAdminMatch = pathname.match(/^\/api\/admin\/products\/([^/]+)$/);
+    if (productAdminMatch && method === 'PUT') {
+      const body = await readBody(req);
+      const id = decodeURIComponent(productAdminMatch[1]);
+      if (!getProduct(id)) throw new ApiError(404, 'قطعه پیدا نشد.');
+      const product = putProduct({ ...body, id });
+      return send(res, 200, { ok: true, product });
+    }
+    if (productAdminMatch && method === 'DELETE') {
+      deleteProduct(decodeURIComponent(productAdminMatch[1]));
+      return send(res, 200, { ok: true });
+    }
+
+    if (route === 'PUT /api/admin/categories') {
+      const body = await readBody(req);
+      const list = (body.categories || []).filter((c) => c && c.key && c.name).map((c) => ({ key: c.key, name: String(c.name).slice(0, 60) }));
+      return send(res, 200, { ok: true, categories: setCategories(list) });
+    }
+
+    const categoryMatch = pathname.match(/^\/api\/admin\/categories\/([^/]+)$/);
+    if (categoryMatch && method === 'DELETE') {
+      const key = decodeURIComponent(categoryMatch[1]);
+      if (getProducts().some((p) => p.category === key)) throw new ApiError(400, 'این دسته قطعه دارد؛ اول دستهٔ آن قطعات را تغییر دهید.');
+      return send(res, 200, { ok: true, deleted: deleteCategory(key) });
+    }
+
+    if (route === 'PUT /api/admin/settings') {
+      const body = await readBody(req);
+      return send(res, 200, { ok: true, settings: saveSettings(body.settings || {}) });
+    }
+
+    if (route === 'POST /api/admin/uploads') {
+      const body = await readBody(req);
+      return send(res, 201, { ok: true, url: saveUpload(body.dataUrl) });
+    }
+
+    if (route === 'GET /api/admin/backup') return send(res, 200, backup());
+
+    if (route === 'POST /api/admin/reset') {
+      return send(res, 200, resetStore());
+    }
+  }
+
+  throw new ApiError(404, 'آدرس API وجود ندارد.');
+}
+
+/* ---------------- static files (production) ---------------- */
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+};
+
+function serveStatic(req, res, pathname) {
+  if (!fs.existsSync(DIST)) {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('سرور API آسانسورتو در حال اجراست. برای دیدن سایت، dev server ویت را اجرا کنید (npm run dev).');
+    return;
+  }
+  let relative = decodeURIComponent(pathname === '/' ? '/index.html' : pathname);
+  if (!path.extname(relative)) relative = `${relative.replace(/\/$/, '')}/index.html`;
+  const full = path.join(DIST, relative);
+  if (!full.startsWith(DIST) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end('<meta charset="utf-8"><p style="font-family:sans-serif">صفحه پیدا نشد.</p>');
+    return;
+  }
+  const ext = path.extname(full).toLowerCase();
+  const isHashed = relative.includes('/assets/');
+  res.writeHead(200, {
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Cache-Control': isHashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+  });
+  fs.createReadStream(full).pipe(res);
+}
+
+/* ---------------- server ---------------- */
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  try {
+    if (url.pathname.startsWith('/api/')) {
+      await handleApi(req, res, url);
+    } else {
+      serveStatic(req, res, url.pathname);
+    }
+  } catch (error) {
+    const status = error instanceof ApiError ? error.status : 500;
+    if (status === 500) console.error('[api]', error);
+    if (!res.headersSent) send(res, status, { error: error.message || 'خطای سرور' });
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  const count = getProducts().length;
+  console.log(`[arca] API آماده است: http://${HOST}:${PORT}  (${count} قطعه)`);
+});
+
+const shutdown = () => {
+  server.close(() => {
+    try {
+      db.close();
+    } catch {
+      /* ignore */
+    }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 3000).unref();
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

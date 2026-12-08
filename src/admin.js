@@ -1,0 +1,1030 @@
+import './styles.css';
+import './admin.css';
+import './admin-extra.css';
+import {
+  state,
+  adminLogin,
+  adminLogout,
+  adminCheck,
+  adminChangePassword,
+  adminLoad,
+  adminSaveProduct,
+  adminDeleteProduct,
+  adminSaveCategories,
+  adminDeleteCategory,
+  adminSaveSettings,
+  adminSetOrderStatus,
+  adminDeleteOrder,
+  adminSetMessageHandled,
+  adminDeleteMessage,
+  adminDeleteSubscriber,
+  adminBackup,
+  adminReset,
+  uploadImage,
+  money,
+  faNum,
+  categoryName,
+  productById,
+  makeId,
+  KIND_LABELS,
+  KIND_OPTIONS,
+  ORDER_STATUSES,
+} from './store.js';
+import { KIND_FIELDS, FINISHES, defaultParams } from './partsModel.js';
+import { PartViewer } from './viewer.js';
+import { toast, $, $$, faDate, faDateTime, digits, phoneHref, whatsappHref } from './ui.js';
+import { thumbUrl } from './thumbs.js';
+
+const shop = state();
+let data = { products: [], categories: [], settings: {}, orders: [], messages: [], subscribers: [] };
+
+/* ================= helpers ================= */
+
+const statusPill = (status) => {
+  const cls = status === 'delivered' ? 'green' : status === 'canceled' ? 'red' : status === 'new' ? 'gold' : '';
+  return `<span class="pill ${cls}">${ORDER_STATUSES[status] || status}</span>`;
+};
+
+async function guarded(action) {
+  try {
+    await action();
+  } catch (error) {
+    if (error.status === 401) {
+      $('#login').classList.add('open');
+      toast('نشست شما منقضی شده؛ دوباره وارد شوید.');
+      return;
+    }
+    toast(error.message || 'خطایی رخ داد');
+  }
+}
+
+/* ================= tabs ================= */
+
+const TITLES = {
+  dashboard: ['داشبورد', 'نمای کلی فروشگاه'],
+  products: ['محصولات', 'افزودن، ویرایش و حذف قطعات'],
+  orders: ['سفارش‌ها', 'سفارش‌های ثبت‌شده و وضعیت ارسال'],
+  messages: ['درخواست‌ها', 'استعلام قیمت، مشاوره و خبرنامه'],
+  categories: ['دسته‌بندی‌ها', 'گروه‌بندی قطعات فروشگاه'],
+  settings: ['تنظیمات سایت', 'متن‌ها، تماس، شرایط فروش و پشتیبان‌گیری'],
+};
+
+function switchTab(tab) {
+  $$('.admin-nav-item').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
+  $$('.tab-panel').forEach((panel) => panel.classList.toggle('active', panel.dataset.panel === tab));
+  const [title, sub] = TITLES[tab] || TITLES.dashboard;
+  $('#page-title').textContent = title;
+  $('#page-sub').textContent = sub;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+$('#admin-nav').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-tab]');
+  if (button) switchTab(button.dataset.tab);
+});
+document.body.addEventListener('click', (event) => {
+  const go = event.target.closest('[data-goto]');
+  if (go) switchTab(go.dataset.goto);
+});
+$$('[data-quick]').forEach((button) =>
+  button.addEventListener('click', () => {
+    if (button.dataset.quick === 'new-product') openEditor(null);
+  })
+);
+
+/* ================= loading ================= */
+
+function applyData(next) {
+  data = next;
+  shop.products = next.products;
+  shop.categories = next.categories;
+  shop.settings = next.settings;
+  fillCategorySelects();
+  renderProducts();
+  renderOrders();
+  renderMessages();
+  renderCategories();
+  renderSettings();
+  renderDashboard();
+}
+
+async function loadAll() {
+  $('#save-state').textContent = 'در حال دریافت داده‌ها…';
+  const next = await adminLoad();
+  applyData(next);
+  $('#save-state').textContent = 'متصل به سرور';
+}
+
+$('#refresh-data').addEventListener('click', () =>
+  guarded(async () => {
+    await loadAll();
+    toast('داده‌ها به‌روز شد');
+  })
+);
+
+/* ================= dashboard ================= */
+
+function renderDashboard() {
+  const stockValue = data.products.reduce((sum, product) => sum + product.price * product.stock, 0);
+  const activeOrders = data.orders.filter((order) => order.status !== 'canceled');
+  const revenue = activeOrders.reduce((sum, order) => sum + (order.total || 0), 0);
+  const lowStock = data.products.filter((product) => product.stock <= 5);
+  const openMessages = data.messages.filter((message) => !message.handled);
+
+  const kpis = [
+    { label: 'قطعات فروشگاه', value: faNum(data.products.length) },
+    { label: 'ارزش موجودی انبار', value: money(stockValue) },
+    { label: 'سفارش‌های ثبت‌شده', value: faNum(data.orders.length) },
+    { label: 'جمع سفارش‌ها', value: money(revenue) },
+    { label: 'درخواست‌های رسیدگی‌نشده', value: faNum(openMessages.length), danger: openMessages.length > 0 },
+    { label: 'کم‌موجود / ناموجود', value: faNum(lowStock.length), danger: true },
+  ];
+  $('#kpi-grid').innerHTML = kpis
+    .map((kpi) => `<div class="kpi${kpi.danger ? ' danger' : ''}"><span>${kpi.label}</span><b>${kpi.value}</b></div>`)
+    .join('');
+
+  $('#dash-orders').innerHTML = data.orders.length
+    ? data.orders
+        .slice(0, 4)
+        .map(
+          (order) => `
+      <div class="row-item">
+        <div class="row-main">
+          <b>${order.name || 'سفارش'}</b>
+          <small>${order.code} • ${faDate(order.at)} • ${faNum(order.items?.length || 0)} قلم</small>
+        </div>
+        <span class="row-price">${money(order.total)}</span>
+        ${statusPill(order.status)}
+      </div>`
+        )
+        .join('')
+    : '<div class="muted-empty">هنوز سفارشی ثبت نشده است.</div>';
+
+  $('#dash-messages').innerHTML = data.messages.length
+    ? data.messages
+        .slice(0, 4)
+        .map(
+          (message) => `
+      <div class="row-item">
+        <div class="row-main">
+          <b>${message.name} • ${message.phone}</b>
+          <small>${message.kind === 'inquiry' ? 'استعلام قیمت' : 'مشاوره'}${
+            message.productName ? ` • ${message.productName}` : ''
+          } • ${faDate(message.at)}</small>
+        </div>
+        <span class="pill ${message.handled ? 'green' : 'gold'}">${message.handled ? 'رسیدگی شد' : 'جدید'}</span>
+      </div>`
+        )
+        .join('')
+    : '<div class="muted-empty">درخواستی ثبت نشده است.</div>';
+
+  $('#nav-products-count').textContent = faNum(data.products.length);
+  $('#nav-orders-count').textContent = faNum(data.orders.length);
+  $('#nav-messages-count').textContent = faNum(openMessages.length);
+}
+
+/* ================= products ================= */
+
+const productFilter = { q: '', cat: 'all', stock: 'all' };
+
+function fillCategorySelects() {
+  const options = data.categories.map((category) => `<option value="${category.key}">${category.name}</option>`).join('');
+  $('#admin-filter').innerHTML = `<option value="all">همه دسته‌ها</option>${options}`;
+  $('#p-category').innerHTML = options;
+  $('#admin-filter').value = productFilter.cat;
+}
+
+function renderProducts() {
+  const query = productFilter.q.trim().toLowerCase();
+  const items = data.products.filter((product) => {
+    if (productFilter.cat !== 'all' && product.category !== productFilter.cat) return false;
+    if (productFilter.stock === 'in' && product.stock <= 0) return false;
+    if (productFilter.stock === 'low' && (product.stock <= 0 || product.stock > 5)) return false;
+    if (productFilter.stock === 'out' && product.stock > 0) return false;
+    if (query && !`${product.name} ${product.sku || ''} ${product.desc || ''}`.toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  $('#products-table tbody').innerHTML = items
+    .map(
+      (product) => `
+      <tr>
+        <td>
+          <div class="product-cell">
+            <img src="${thumbUrl(product)}" alt="${product.name}" loading="lazy" />
+            <div><b>${product.name}</b><small>${KIND_LABELS[product.kind] || ''}</small></div>
+          </div>
+        </td>
+        <td><span class="pill">${categoryName(product.category)}</span></td>
+        <td>${product.inquiry ? '<span class="pill gold">استعلامی</span>' : money(product.price)}</td>
+        <td>${
+          product.stock <= 0
+            ? '<span class="pill red">ناموجود</span>'
+            : product.stock <= 5
+              ? `<span class="pill gold">${faNum(product.stock)}</span>`
+              : `<span class="pill green">${faNum(product.stock)}</span>`
+        }</td>
+        <td><span class="sku">${product.sku || '—'}</span></td>
+        <td>
+          <div class="row-actions">
+            <button class="icon-btn" data-edit="${product.id}" title="ویرایش">✎</button>
+            <a class="icon-btn" href="/product.html?id=${encodeURIComponent(product.id)}" target="_blank" title="دیدن در سایت">↗</a>
+            <button class="icon-btn danger" data-del="${product.id}" title="حذف">🗑</button>
+          </div>
+        </td>
+      </tr>`
+    )
+    .join('');
+
+  $('#products-empty').hidden = items.length > 0;
+  $('#products-summary').textContent = `${faNum(items.length)} از ${faNum(data.products.length)} قطعه`;
+}
+
+$('#admin-search').addEventListener('input', (event) => {
+  productFilter.q = event.target.value;
+  renderProducts();
+});
+$('#admin-filter').addEventListener('change', (event) => {
+  productFilter.cat = event.target.value;
+  renderProducts();
+});
+$('#admin-stock-filter').addEventListener('change', (event) => {
+  productFilter.stock = event.target.value;
+  renderProducts();
+});
+$('#new-product').addEventListener('click', () => openEditor(null));
+
+$('#products-table').addEventListener('click', (event) => {
+  const edit = event.target.closest('[data-edit]');
+  const del = event.target.closest('[data-del]');
+  if (edit) openEditor(edit.dataset.edit);
+  if (del) removeProduct(del.dataset.del);
+});
+
+function removeProduct(id) {
+  const product = productById(id);
+  if (!product) return;
+  if (!confirm(`قطعه «${product.name}» برای همیشه حذف شود؟`)) return;
+  guarded(async () => {
+    await adminDeleteProduct(id);
+    data.products = shop.products;
+    renderProducts();
+    renderDashboard();
+    toast('قطعه حذف شد');
+  });
+}
+
+/* ================= categories ================= */
+
+function renderCategories() {
+  $('#category-list').innerHTML = data.categories
+    .map((category) => {
+      const count = data.products.filter((product) => product.category === category.key).length;
+      return `
+      <div class="row-item" data-cat="${category.key}">
+        <div class="cat-row" style="flex:1">
+          <input value="${category.name}" data-cat-name="${category.key}" aria-label="نام دسته" />
+          <span class="pill">${faNum(count)} قطعه</span>
+        </div>
+        <div class="row-actions">
+          <button class="icon-btn danger" data-cat-del="${category.key}" title="حذف دسته">🗑</button>
+        </div>
+      </div>`;
+    })
+    .join('');
+}
+
+$('#category-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = $('#category-name').value.trim();
+  if (!name) return;
+  const key = `cat-${Date.now().toString(36).slice(-5)}`;
+  guarded(async () => {
+    data.categories = await adminSaveCategories([...data.categories, { key, name }]);
+    $('#category-name').value = '';
+    fillCategorySelects();
+    renderCategories();
+    renderSettings();
+    toast('دسته اضافه شد');
+  });
+});
+
+$('#category-list').addEventListener('change', (event) => {
+  const input = event.target.closest('[data-cat-name]');
+  if (!input) return;
+  const key = input.dataset.catName;
+  const name = input.value.trim();
+  if (!name) return;
+  guarded(async () => {
+    data.categories = await adminSaveCategories(data.categories.map((category) => (category.key === key ? { ...category, name } : category)));
+    fillCategorySelects();
+    renderProducts();
+    toast('نام دسته ذخیره شد');
+  });
+});
+
+$('#category-list').addEventListener('click', (event) => {
+  const del = event.target.closest('[data-cat-del]');
+  if (!del) return;
+  const key = del.dataset.catDel;
+  const count = data.products.filter((product) => product.category === key).length;
+  if (count > 0) {
+    toast(`این دسته ${faNum(count)} قطعه دارد؛ اول دستهٔ آن‌ها را تغییر دهید.`);
+    return;
+  }
+  if (data.categories.length <= 1) {
+    toast('حداقل یک دسته باید بماند.');
+    return;
+  }
+  guarded(async () => {
+    await adminDeleteCategory(key);
+    data.categories = shop.categories;
+    fillCategorySelects();
+    renderCategories();
+    toast('دسته حذف شد');
+  });
+});
+
+/* ================= orders ================= */
+
+const orderFilter = { status: 'all', q: '' };
+
+function renderOrders() {
+  const query = orderFilter.q.trim().toLowerCase();
+  const items = data.orders.filter((order) => {
+    if (orderFilter.status !== 'all' && order.status !== orderFilter.status) return false;
+    if (query && !`${order.code} ${order.name} ${order.phone} ${order.city || ''}`.toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  $('#orders-list').innerHTML = items.length
+    ? items
+        .map(
+          (order) => `
+      <div class="row-item order-row" data-order="${order.code}">
+        <div class="row-main">
+          <b>${order.name} • <a href="${phoneHref(order.phone)}">${order.phone}</a></b>
+          <small>${order.code} • ${faDateTime(order.at)}${order.city ? ` • ${order.city}` : ''}</small>
+          <small>${order.address || '—'}${order.postal ? ` • کد پستی ${order.postal}` : ''}</small>
+          ${order.note ? `<small class="order-note">یادداشت: ${order.note}</small>` : ''}
+          <div class="order-items">
+            ${(order.items || [])
+              .map((item) => `<span><span>${item.name} × ${faNum(item.qty)}</span><span>${money(item.price * item.qty)}</span></span>`)
+              .join('')}
+          </div>
+        </div>
+        <span class="row-price">${money(order.total)}</span>
+        <select data-order-status="${order.code}" style="width: auto; min-width: 130px; height: 38px">
+          ${Object.entries(ORDER_STATUSES)
+            .map(([value, label]) => `<option value="${value}" ${order.status === value ? 'selected' : ''}>${label}</option>`)
+            .join('')}
+        </select>
+        <button class="icon-btn danger" data-order-del="${order.code}" title="حذف سفارش">🗑</button>
+      </div>`
+        )
+        .join('')
+    : '<div class="muted-empty">سفارشی با این فیلتر پیدا نشد.</div>';
+}
+
+$('#order-filter').addEventListener('change', (event) => {
+  orderFilter.status = event.target.value;
+  renderOrders();
+});
+$('#order-search').addEventListener('input', (event) => {
+  orderFilter.q = event.target.value;
+  renderOrders();
+});
+
+$('#orders-list').addEventListener('change', (event) => {
+  const select = event.target.closest('[data-order-status]');
+  if (!select) return;
+  guarded(async () => {
+    const updated = await adminSetOrderStatus(select.dataset.orderStatus, select.value);
+    data.orders = data.orders.map((order) => (order.code === updated.code ? { ...order, status: updated.status } : order));
+    renderDashboard();
+    toast('وضعیت سفارش به‌روز شد');
+  });
+});
+
+$('#orders-list').addEventListener('click', (event) => {
+  const del = event.target.closest('[data-order-del]');
+  if (!del) return;
+  if (!confirm('این سفارش حذف شود؟')) return;
+  guarded(async () => {
+    await adminDeleteOrder(del.dataset.orderDel);
+    data.orders = data.orders.filter((order) => order.code !== del.dataset.orderDel);
+    renderOrders();
+    renderDashboard();
+    toast('سفارش حذف شد');
+  });
+});
+
+/* ================= messages ================= */
+
+function renderMessages() {
+  $('#messages-list').innerHTML = data.messages.length
+    ? data.messages
+        .map(
+          (message) => `
+      <div class="row-item message-row">
+        <div class="row-main">
+          <b>${message.name} • <a href="${phoneHref(message.phone)}">${message.phone}</a></b>
+          <small>
+            <span class="pill ${message.kind === 'inquiry' ? 'gold' : ''}">${message.kind === 'inquiry' ? 'استعلام قیمت' : 'مشاوره'}</span>
+            ${faDateTime(message.at)}
+            ${message.email ? ` • ${message.email}` : ''}
+          </small>
+          ${message.productName ? `<small>قطعه: ${message.productName} • تعداد: ${faNum(message.qty)}</small>` : ''}
+          ${message.text ? `<p class="message-text">${message.text}</p>` : ''}
+        </div>
+        <div class="row-actions message-actions">
+          <a class="icon-btn" href="${whatsappHref(message.phone)}" target="_blank" rel="noopener" title="واتساپ">◉</a>
+          <button class="btn ghost small" data-msg-handle="${message.id}" data-handled="${message.handled ? '1' : '0'}">
+            ${message.handled ? 'بازگشت به جدید' : 'رسیدگی شد'}
+          </button>
+          <button class="icon-btn danger" data-msg-del="${message.id}" title="حذف">🗑</button>
+        </div>
+      </div>`
+        )
+        .join('')
+    : '<div class="muted-empty">هنوز درخواستی از مشتریان ثبت نشده است.</div>';
+
+  $('#subs-count').textContent = `${faNum(data.subscribers.length)} عضو`;
+  $('#subs-list').innerHTML = data.subscribers.length
+    ? data.subscribers
+        .map(
+          (subscriber) => `
+      <div class="row-item">
+        <div class="row-main"><b>${subscriber.email}</b><small>${faDate(subscriber.at)}</small></div>
+        <button class="icon-btn danger" data-sub-del="${subscriber.email}" title="حذف">🗑</button>
+      </div>`
+        )
+        .join('')
+    : '<div class="muted-empty">هنوز کسی در خبرنامه عضو نشده است.</div>';
+}
+
+$('#messages-list').addEventListener('click', (event) => {
+  const handle = event.target.closest('[data-msg-handle]');
+  const del = event.target.closest('[data-msg-del]');
+  if (handle) {
+    guarded(async () => {
+      const updated = await adminSetMessageHandled(handle.dataset.msgHandle, handle.dataset.handled !== '1');
+      data.messages = data.messages.map((message) => (message.id === updated.id ? updated : message));
+      renderMessages();
+      renderDashboard();
+    });
+  }
+  if (del) {
+    if (!confirm('این درخواست حذف شود؟')) return;
+    guarded(async () => {
+      await adminDeleteMessage(del.dataset.msgDel);
+      data.messages = data.messages.filter((message) => message.id !== del.dataset.msgDel);
+      renderMessages();
+      renderDashboard();
+      toast('درخواست حذف شد');
+    });
+  }
+});
+
+$('#subs-list').addEventListener('click', (event) => {
+  const del = event.target.closest('[data-sub-del]');
+  if (!del) return;
+  guarded(async () => {
+    await adminDeleteSubscriber(del.dataset.subDel);
+    data.subscribers = data.subscribers.filter((subscriber) => subscriber.email !== del.dataset.subDel);
+    renderMessages();
+    toast('ایمیل حذف شد');
+  });
+});
+
+/* ================= settings ================= */
+
+function renderSettings() {
+  const settings = data.settings;
+  $$('[data-setting]').forEach((element) => {
+    const key = element.dataset.setting;
+    const value = settings[key];
+    if (key === 'faq') element.value = (value || []).map((item) => `${item.q}: ${item.a}`).join('\n');
+    else element.value = Array.isArray(value) ? value.join('\n') : value ?? '';
+  });
+
+  const stats = [...(settings.stats || [])];
+  while (stats.length < 4) stats.push({ value: '', label: '' });
+  $('#stats-fields').innerHTML = stats
+    .slice(0, 4)
+    .map(
+      (item, index) => `
+      <div class="stat-edit">
+        <div class="field"><label>مقدار ${index + 1}</label><input data-stat="value" data-i="${index}" value="${item.value || ''}" /></div>
+        <div class="field"><label>برچسب</label><input data-stat="label" data-i="${index}" value="${item.label || ''}" /></div>
+      </div>`
+    )
+    .join('');
+
+  const features = [...(settings.features || [])];
+  while (features.length < 6) features.push({ title: '', text: '' });
+  $('#features-fields').innerHTML = features
+    .slice(0, 6)
+    .map(
+      (feature, index) => `
+      <div class="feature-edit">
+        <div class="field"><label>عنوان ${index + 1}</label><input data-feature="title" data-i="${index}" value="${feature.title || ''}" /></div>
+        <div class="field"><label>توضیح</label><input data-feature="text" data-i="${index}" value="${feature.text || ''}" /></div>
+      </div>`
+    )
+    .join('');
+}
+
+$('#settings-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const next = {};
+  $$('[data-setting]').forEach((element) => {
+    const key = element.dataset.setting;
+    if (key === 'aboutPoints') next[key] = element.value.split('\n').map((line) => line.trim()).filter(Boolean);
+    else if (key === 'faq') {
+      next[key] = element.value
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const at = line.search(/[:：|]/);
+          return at < 0 ? null : { q: line.slice(0, at).trim(), a: line.slice(at + 1).trim() };
+        })
+        .filter((item) => item && item.q && item.a);
+    } else next[key] = element.value;
+  });
+
+  const stats = [...(data.settings.stats || [])];
+  $$('[data-stat]').forEach((element) => {
+    const index = Number(element.dataset.i);
+    stats[index] = { ...(stats[index] || {}), [element.dataset.stat]: element.value };
+  });
+  next.stats = stats;
+
+  const features = [...(data.settings.features || [])];
+  $$('[data-feature]').forEach((element) => {
+    const index = Number(element.dataset.i);
+    features[index] = { ...(features[index] || {}), [element.dataset.feature]: element.value };
+  });
+  next.features = features;
+
+  const pass = $('#s-password').value.trim();
+
+  guarded(async () => {
+    data.settings = await adminSaveSettings(next);
+    $('#settings-note').textContent = 'ذخیره شد ✓';
+    setTimeout(() => ($('#settings-note').textContent = ''), 3000);
+    toast('تنظیمات ذخیره شد');
+    renderSettings();
+
+    if (pass) {
+      await adminChangePassword(pass);
+      toast('رمز تغییر کرد؛ دوباره وارد شوید.');
+      setTimeout(() => location.reload(), 900);
+    }
+  });
+});
+
+$('#export-data').addEventListener('click', () =>
+  guarded(async () => {
+    const backup = await adminBackup();
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `arca-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+    toast('نسخه پشتیبان دانلود شد');
+  })
+);
+
+$('#reset-data').addEventListener('click', () => {
+  if (!confirm('همهٔ محصولات، دسته‌ها، سفارش‌ها، درخواست‌ها و تنظیمات به حالت اولیه برگردد؟ این کار قابل بازگشت نیست.')) return;
+  guarded(async () => {
+    await adminReset();
+    await loadAll();
+    toast('فروشگاه به حالت اولیه بازنشانی شد');
+  });
+});
+
+/* ================= editor ================= */
+
+const editorModal = $('#editor');
+let editingId = null;
+let editorViewer = null;
+let formModel = null;
+let palette = [];
+let palettePick = 0;
+let imageUrl = null;
+
+const kindSelectOptions = () => KIND_OPTIONS.map((kind) => `<option value="${kind.value}">${kind.label}</option>`).join('');
+const finishSelectOptions = () =>
+  Object.entries(FINISHES)
+    .map(([key, finish]) => `<option value="${key}">${finish.label}</option>`)
+    .join('');
+
+function renderKindParams() {
+  const fields = KIND_FIELDS[formModel.kind] || [];
+  $('#kind-params').innerHTML = fields
+    .map((field) => {
+      if (field.type === 'bool') {
+        return `<label class="param-toggle">
+          <span>${field.label}</span>
+          <span class="switch"><input type="checkbox" data-param-toggle="${field.key}" ${
+            formModel.params[field.key] ? 'checked' : ''
+          } /><span></span></span>
+        </label>`;
+      }
+      const value = formModel.params[field.key] ?? field.min;
+      return `<div class="param-row">
+        <span>${field.label}</span>
+        <input type="range" min="${field.min}" max="${field.max}" step="${field.step}" value="${value}" data-param="${field.key}" />
+        <b data-param-value="${field.key}">${Number(value).toLocaleString('fa-IR')} ${field.unit || ''}</b>
+      </div>`;
+    })
+    .join('');
+}
+
+function renderPaletteEditor() {
+  $('#p-palette').innerHTML =
+    palette
+      .map(
+        (color, index) =>
+          `<button type="button" class="swatch${index === palettePick ? ' on' : ''}" data-palette="${index}" data-color="${color}" title="${color}" style="background:radial-gradient(circle at 32% 28%, rgba(255,255,255,.5), transparent 46%), ${color}"><span></span>${
+            palette.length > 1 ? `<i class="pick-del" data-pick-del="${index}" title="حذف رنگ">×</i>` : ''
+          }</button>`
+      )
+      .join('') + '<input type="color" id="palette-add" value="#c9a45f" title="افزودن رنگ" />';
+}
+
+function renderImageField() {
+  const preview = $('#p-image-preview');
+  const empty = $('#p-image-empty');
+  const remove = $('#p-image-remove');
+  if (imageUrl) {
+    preview.src = imageUrl;
+    preview.hidden = false;
+    empty.hidden = true;
+    remove.hidden = false;
+  } else {
+    preview.removeAttribute('src');
+    preview.hidden = true;
+    empty.hidden = false;
+    remove.hidden = true;
+  }
+}
+
+function syncEditorViewer() {
+  if (!formModel) return;
+  if (!editorViewer) {
+    editorViewer = new PartViewer($('#editor-canvas'), copy(formModel), { autoRotate: true });
+  } else {
+    editorViewer.setConfig(copy(formModel));
+  }
+}
+
+const copy = (value) => JSON.parse(JSON.stringify(value));
+
+function readFormModel() {
+  formModel.kind = $('#p-kind').value;
+  formModel.color = $('#p-color').value;
+  formModel.finish = $('#p-finish').value;
+  return formModel;
+}
+
+function openEditor(id) {
+  editingId = id || null;
+  const product = id ? productById(id) : null;
+
+  $('#p-category').innerHTML = data.categories.map((category) => `<option value="${category.key}">${category.name}</option>`).join('');
+  $('#p-kind').innerHTML = kindSelectOptions();
+  $('#p-finish').innerHTML = finishSelectOptions();
+
+  if (product) {
+    $('#editor-mode').textContent = 'ویرایش قطعه';
+    $('#editor-title').textContent = product.name;
+    $('#p-name').value = product.name;
+    $('#p-sku').value = product.sku || '';
+    $('#p-category').value = product.category;
+    $('#p-price').value = product.price;
+    $('#p-inquiry').checked = Boolean(product.inquiry);
+    $('#p-unit').value = product.unit || 'عدد';
+    $('#p-stock').value = product.stock ?? 0;
+    $('#p-kind').value = product.model?.kind || 'motor';
+    $('#p-desc').value = product.desc || '';
+    $('#p-features').value = (product.features || []).join('\n');
+    $('#p-specs').value = (product.specs || []).map(([key, value]) => `${key}: ${value}`).join('\n');
+    $('#p-color').value = product.model?.color || '#c9a45f';
+    $('#p-finish').value = product.model?.finish || 'paint';
+    formModel = {
+      kind: product.model?.kind || 'motor',
+      color: product.model?.color || '#c9a45f',
+      finish: product.model?.finish || 'paint',
+      params: { ...defaultParams(product.model?.kind || 'motor'), ...(product.model?.params || {}) },
+    };
+    palette = product.palette?.length ? [...product.palette] : [formModel.color];
+    palettePick = 0;
+    imageUrl = product.image || null;
+    $('#p-delete').hidden = false;
+  } else {
+    $('#editor-mode').textContent = 'قطعه جدید';
+    $('#editor-title').textContent = 'افزودن قطعه';
+    $('#product-form').reset();
+    $('#p-category').selectedIndex = 0;
+    $('#p-kind').value = 'motor';
+    $('#p-finish').value = 'paint';
+    $('#p-color').value = '#c9a45f';
+    $('#p-unit').value = 'عدد';
+    $('#p-stock').value = 10;
+    $('#p-price').value = 10000000;
+    $('#p-inquiry').checked = false;
+    formModel = { kind: 'motor', color: '#c9a45f', finish: 'paint', params: defaultParams('motor') };
+    palette = ['#c9a45f', '#1f242b', '#c8d0d8'];
+    palettePick = 0;
+    imageUrl = null;
+    $('#p-delete').hidden = true;
+  }
+
+  renderKindParams();
+  renderPaletteEditor();
+  renderImageField();
+  syncEditorViewer();
+
+  editorModal.classList.add('open');
+  editorModal.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('locked');
+  requestAnimationFrame(() => editorViewer?.resize());
+}
+
+function closeEditor() {
+  editorModal.classList.remove('open');
+  editorModal.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('locked');
+}
+
+$$('[data-close="editor"]').forEach((element) => element.addEventListener('click', closeEditor));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && editorModal.classList.contains('open')) closeEditor();
+});
+
+$('#p-kind').addEventListener('change', () => {
+  formModel.kind = $('#p-kind').value;
+  formModel.params = defaultParams(formModel.kind);
+  renderKindParams();
+  syncEditorViewer();
+});
+
+$('#p-color').addEventListener('input', () => {
+  formModel.color = $('#p-color').value;
+  if (!palette.length) palette = [formModel.color];
+  palette[palettePick] = formModel.color;
+  renderPaletteEditor();
+  syncEditorViewer();
+});
+
+$('#p-finish').addEventListener('change', () => {
+  formModel.finish = $('#p-finish').value;
+  syncEditorViewer();
+});
+
+$('#kind-params').addEventListener('input', (event) => {
+  const range = event.target.closest('[data-param]');
+  const toggle = event.target.closest('[data-param-toggle]');
+  if (range) {
+    const key = range.dataset.param;
+    formModel.params[key] = Number(range.value);
+    const field = (KIND_FIELDS[formModel.kind] || []).find((item) => item.key === key);
+    const label = $(`[data-param-value="${key}"]`);
+    if (label) label.textContent = `${Number(range.value).toLocaleString('fa-IR')} ${field?.unit || ''}`;
+    syncEditorViewer();
+  }
+  if (toggle) {
+    formModel.params[toggle.dataset.paramToggle] = toggle.checked;
+    syncEditorViewer();
+  }
+});
+
+$('#p-palette').addEventListener('click', (event) => {
+  const del = event.target.closest('[data-pick-del]');
+  if (del) {
+    palette.splice(Number(del.dataset.pickDel), 1);
+    if (palettePick >= palette.length) palettePick = palette.length - 1;
+    renderPaletteEditor();
+    return;
+  }
+  const swatch = event.target.closest('[data-palette]');
+  if (!swatch) return;
+  palettePick = Number(swatch.dataset.palette);
+  formModel.color = palette[palettePick];
+  $('#p-color').value = palette[palettePick];
+  renderPaletteEditor();
+  syncEditorViewer();
+});
+
+$('#p-palette').addEventListener('input', (event) => {
+  if (event.target.id !== 'palette-add') return;
+  const color = event.target.value;
+  if (!palette.includes(color)) palette.push(color);
+  palettePick = palette.indexOf(color);
+  formModel.color = color;
+  $('#p-color').value = color;
+  renderPaletteEditor();
+  syncEditorViewer();
+});
+
+$('#editor-reset-model').addEventListener('click', () => {
+  formModel.params = defaultParams(formModel.kind);
+  renderKindParams();
+  syncEditorViewer();
+  toast('مدل به حالت پیشنهادی برگشت');
+});
+
+/* ---------------- image upload ---------------- */
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = reject;
+    image.src = src;
+  });
+}
+
+async function prepareImage(file) {
+  if (!file.type.startsWith('image/')) throw new Error('فایل انتخابی تصویر نیست.');
+  if (file.size > 12 * 1024 * 1024) throw new Error('حجم فایل اصلی زیاد است (حداکثر ۱۲ مگابایت).');
+  const original = await fileToDataUrl(file);
+  const image = await loadImage(original);
+  const max = 1400;
+  const scale = Math.min(1, max / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.86);
+}
+
+$('#p-image-input').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const button = $('#p-image-remove');
+  try {
+    toast('در حال آماده‌سازی عکس…');
+    const dataUrl = await prepareImage(file);
+    const url = await uploadImage(dataUrl);
+    imageUrl = url;
+    renderImageField();
+    toast('عکس محصول بارگذاری شد');
+  } catch (error) {
+    toast(error.message || 'بارگذاری عکس انجام نشد');
+  } finally {
+    event.target.value = '';
+  }
+});
+
+$('#p-image-remove').addEventListener('click', () => {
+  imageUrl = null;
+  renderImageField();
+  toast('عکس حذف شد؛ مدل سه‌بعدی نمایش داده می‌شود');
+});
+
+/* ---------------- save / delete ---------------- */
+
+$('#p-delete').addEventListener('click', () => {
+  if (!editingId) return;
+  const product = productById(editingId);
+  if (!product) return;
+  if (!confirm(`قطعه «${product.name}» حذف شود؟`)) return;
+  guarded(async () => {
+    await adminDeleteProduct(editingId);
+    data.products = shop.products;
+    closeEditor();
+    renderProducts();
+    renderCategories();
+    renderDashboard();
+    toast('قطعه حذف شد');
+  });
+});
+
+$('#product-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  readFormModel();
+  const name = $('#p-name').value.trim();
+  const price = Number($('#p-price').value);
+  if (!name) {
+    toast('نام قطعه را وارد کنید');
+    return;
+  }
+  if (!Number.isFinite(price) || price < 0) {
+    toast('قیمت معتبر وارد کنید');
+    return;
+  }
+
+  const existing = editingId ? productById(editingId) : null;
+  const product = {
+    id: existing?.id || makeId('pt'),
+    name,
+    sku: $('#p-sku').value.trim() || existing?.sku || '',
+    category: $('#p-category').value,
+    kind: formModel.kind,
+    price,
+    inquiry: $('#p-inquiry').checked,
+    unit: $('#p-unit').value.trim() || 'عدد',
+    stock: Math.max(0, Number($('#p-stock').value) || 0),
+    image: imageUrl,
+    desc: $('#p-desc').value.trim(),
+    features: $('#p-features')
+      .value.split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean),
+    specs: $('#p-specs')
+      .value.split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const at = line.search(/[:：|]/);
+        if (at < 0) return [line, ''];
+        return [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+      })
+      .filter(([key, value]) => key && value),
+    palette: palette.length ? [...palette] : [formModel.color],
+    model: {
+      kind: formModel.kind,
+      color: formModel.color,
+      finish: formModel.finish,
+      params: { ...formModel.params },
+    },
+  };
+
+  guarded(async () => {
+    await adminSaveProduct(product);
+    data.products = shop.products;
+    closeEditor();
+    fillCategorySelects();
+    renderProducts();
+    renderCategories();
+    renderDashboard();
+    toast(existing ? 'قطعه ذخیره شد' : 'قطعه جدید اضافه شد');
+  });
+});
+
+/* ================= auth ================= */
+
+function showLogin(message) {
+  $('#login').classList.add('open');
+  if (message) {
+    $('#login-hint').textContent = message;
+    $('#login-hint').style.color = '#ff9c9c';
+  }
+}
+
+function hideLogin() {
+  $('#login').classList.remove('open');
+}
+
+$('#login-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await adminLogin($('#login-pass').value);
+    $('#login-pass').value = '';
+    hideLogin();
+    await loadAll();
+    switchTab('dashboard');
+    toast('خوش آمدید');
+  } catch (error) {
+    showLogin(error.message || 'ورود انجام نشد');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$('#logout').addEventListener('click', async () => {
+  await adminLogout();
+  location.reload();
+});
+
+async function boot() {
+  if (await adminCheck()) {
+    hideLogin();
+    guarded(async () => {
+      await loadAll();
+      switchTab('dashboard');
+    });
+  } else {
+    showLogin();
+    fillCategorySelects();
+  }
+}
+
+boot();

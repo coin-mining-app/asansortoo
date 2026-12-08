@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>تماس و مشاوره | آسانسورتو</title>
+    <meta name="description" content="تماس با فروشگاه قطعات آسانسور آسانسورتو، درخواست مشاورهٔ فنی و استعلام قیمت قطعات." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true">
+      <span class="orb orb-a"></span>
+      <span class="orb orb-b"></span>
+      <span class="grain"></span>
+    </div>
+
+    <header class="nav">
+      <a class="brand" href="/index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 2 29 9v14l-13 7L3 23V9z" stroke="currentColor" stroke-width="1.4" />
+            <path d="M16 9.5 22 13v7l-6 3.5L10 20v-7z" fill="currentColor" opacity=".35" />
+          </svg>
+        </span>
+        <span class="brand-text"><b data-brand>آسانسورتو</b><small data-brand-sub>قطعات آسانسور</small></span>
+      </a>
+      <nav class="nav-links">
+        <a href="/index.html">خانه</a>
+        <a href="/index.html#catalog">قطعات</a>
+        <a href="/about.html">درباره ما</a>
+        <a href="/contact.html">تماس</a>
+        <a href="/track.html">پیگیری سفارش</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="btn ghost small" data-open-cart>سبد خرید <span class="count" data-cart-count>۰</span></button>
+        <a class="btn gold small" href="/admin.html">پنل ادمین</a>
+      </div>
+      <button class="menu-btn" id="menu-btn" aria-label="منو"><span></span><span></span></button>
+    </header>
+
+    <div class="mobile-menu" id="mobile-menu">
+      <a href="/index.html">خانه</a>
+      <a href="/index.html#catalog">قطعات</a>
+      <a href="/about.html">درباره ما</a>
+      <a href="/contact.html">تماس</a>
+      <a href="/track.html">پیگیری سفارش</a>
+      <button class="btn gold small" data-open-cart>سبد خرید</button>
+    </div>
+
+    <main class="page">
+      <div class="wrap">
+        <div class="page-head">
+          <div>
+            <span class="eyebrow"><i></i> تماس با ما</span>
+            <h1>مشاوره، سفارش و استعلام قیمت</h1>
+            <p>فرم زیر را پر کنید یا مستقیم تماس بگیرید؛ در ساعات کاری پاسخ می‌دهیم.</p>
+          </div>
+        </div>
+
+        <div class="contact-layout">
+          <form class="panel-card contact-form" id="contact-form" novalidate>
+            <div class="panel-head"><h3>درخواست مشاوره / استعلام</h3><span class="fine">پاسخ در اولین فرصت</span></div>
+            <div class="field-row">
+              <div class="field">
+                <label for="k-name">نام و نام خانوادگی *</label>
+                <input id="k-name" required placeholder="نام شما" />
+              </div>
+              <div class="field">
+                <label for="k-phone">شماره تماس *</label>
+                <input id="k-phone" required inputmode="tel" placeholder="۰۹۱۲…" />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="k-email">ایمیل</label>
+                <input id="k-email" type="email" placeholder="اختیاری" />
+              </div>
+              <div class="field">
+                <label for="k-subject">موضوع</label>
+                <select id="k-subject">
+                  <option value="استعلام قیمت قطعه">استعلام قیمت قطعه</option>
+                  <option value="مشاورهٔ فنی انتخاب قطعه">مشاورهٔ فنی انتخاب قطعه</option>
+                  <option value="خرید عمده و فاکتور رسمی">خرید عمده و فاکتور رسمی</option>
+                  <option value="پیگیری سفارش">پیگیری سفارش</option>
+                  <option value="سایر">سایر</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="k-text">توضیح درخواست</label>
+              <textarea id="k-text" rows="5" placeholder="مدل آسانسور، بار نامی، سرعت، تعداد توقف، قطعهٔ موردنیاز…"></textarea>
+            </div>
+            <button class="btn gold full" type="submit">ارسال درخواست</button>
+            <p class="fine" id="contact-status">درخواست شما در پنل فروشگاه ثبت می‌شود.</p>
+          </form>
+
+          <aside class="contact-side">
+            <div class="panel-card">
+              <div class="panel-head"><h3>راه‌های تماس</h3></div>
+              <div class="contact-list">
+                <a class="contact-row" data-phone-link href="tel:02188880000">
+                  <span class="mini-ico">☎</span>
+                  <div><small>تلفن فروش</small><b data-phone>۰۲۱-۸۸۸۸۰۰۰۰</b></div>
+                </a>
+                <a class="contact-row" data-mobile-link href="tel:09121234567">
+                  <span class="mini-ico">▤</span>
+                  <div><small>موبایل / واتساپ</small><b data-mobile>۰۹۱۲۱۲۳۴۵۶۷</b></div>
+                </a>
+                <a class="contact-row" data-email-link href="mailto:sales@asansortoo.ir">
+                  <span class="mini-ico">✉</span>
+                  <div><small>ایمیل</small><b data-email>sales@asansortoo.ir</b></div>
+                </a>
+                <div class="contact-row">
+                  <span class="mini-ico">⌖</span>
+                  <div><small>انبار و دفتر</small><b data-address>تهران</b></div>
+                </div>
+                <div class="contact-row">
+                  <span class="mini-ico">◷</span>
+                  <div><small>ساعات کاری</small><b data-hours>شنبه تا پنجشنبه</b></div>
+                </div>
+              </div>
+              <div class="quick-actions" style="margin-top: 12px">
+                <a class="quick-action" data-wa-link href="#" target="_blank" rel="noopener"><span>◉</span> گفت‌وگو در واتساپ</a>
+                <a class="quick-action" href="/track.html"><span>⌕</span> پیگیری سفارش</a>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-head"><h3>خرید عمده</h3></div>
+              <p class="muted">
+                برای شرکت‌های نصب و پروژه‌های بزرگ، قیمت ویژه و فاکتور رسمی صادر می‌شود. در فرم بنویسید
+                «خرید عمده» و تعداد موردنیاز را مشخص کنید.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M16 2 29 9v14l-13 7L3 23V9z" stroke="currentColor" stroke-width="1.4" /></svg>
+          </span>
+          <span class="brand-text"><b data-brand>آسانسورتو</b><small data-brand-sub>قطعات آسانسور</small></span>
+        </div>
+        <nav class="footer-links">
+          <a href="/about.html">درباره ما</a>
+          <a href="/contact.html">تماس</a>
+          <a href="/track.html">پیگیری سفارش</a>
+        </nav>
+        <p>فروشگاه قطعات آسانسور با نمایش سه‌بعدی. © <span data-year></span> آسانسورتو.</p>
+      </div>
+    </footer>
+
+    <div class="toasts" id="toasts"></div>
+    <script type="module" src="/src/pages.js"></script>
+  </body>
+</html>

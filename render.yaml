@@ -1,0 +1,20 @@
+# استقرار فروشگاه آسانسورتو روی Render
+# این فایل را Render به‌صورت خودکار می‌خواند (Blueprint) و سرویس + دیسک دائمی را می‌سازد.
+services:
+  - type: web
+    name: asansortoo
+    runtime: node
+    plan: starter
+    region: frankfurt
+    buildCommand: npm ci && npm run build
+    startCommand: node server/index.js
+    healthCheckPath: /api/shop
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: ARCA_DATA_DIR
+        value: /opt/render/project/src/data
+    disk:
+      name: data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1

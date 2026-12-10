@@ -11,6 +11,16 @@ export function digits(input) {
   return String(input ?? '').replace(/[۰-۹٠-٩]/g, (d) => DIGITS[d] || d);
 }
 
+/* متن ورودی کاربر را قبل از گذاشتن در HTML بی‌خطر می‌کند */
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function phoneHref(phone) {
   const clean = digits(phone).replace(/[^\d+]/g, '');
   return `tel:${clean}`;

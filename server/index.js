@@ -48,6 +48,18 @@ const DIST = path.resolve('dist');
 const MAX_BODY = 8 * 1024 * 1024;
 const MAX_RESTORE_BODY = 64 * 1024 * 1024;
 
+/* هدرهای امنیتی مرورگر برای همهٔ پاسخ‌ها */
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Content-Security-Policy':
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+};
+
 ensureSeed();
 
 /* ---------------- tiny helpers ---------------- */
@@ -57,6 +69,7 @@ const send = (res, status, payload, headers = {}) => {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...SECURITY_HEADERS,
     ...headers,
   });
   res.end(body);
@@ -114,7 +127,14 @@ setInterval(() => {
   for (const [key, entry] of limits) if (entry.reset < now) limits.delete(key);
 }, 60_000).unref();
 
-const clientIp = (req) => (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'local';
+/* آدرس واقعی کاربر: آخرین مقدار هدر را پروکسی می‌نویسد و قابل جعل نیست */
+const clientIp = (req) => {
+  const forwarded = String(req.headers['x-forwarded-for'] || '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return forwarded.length ? forwarded[forwarded.length - 1] : req.socket.remoteAddress || 'local';
+};
 
 const publicProduct = (product) => ({
   id: product.id,
@@ -157,7 +177,7 @@ function serveUpload(req, res, file) {
   if (!full.startsWith(UPLOAD_DIR) || !fs.existsSync(full)) return send(res, 404, { error: 'تصویر پیدا نشد.' });
   const ext = path.extname(full).toLowerCase();
   const type = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
-  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=31536000, immutable' });
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=31536000, immutable', ...SECURITY_HEADERS });
   fs.createReadStream(full).pipe(res);
 }
 
@@ -242,8 +262,9 @@ async function handleApi(req, res, url) {
     requireAuth(req);
 
     if (route === 'POST /api/admin/password') {
+      rateLimit(`pass:${clientIp(req)}`, 10, 15 * 60_000);
       const body = await readBody(req);
-      changePassword(body.password || '');
+      changePassword(body.current || '', body.password || '');
       return send(res, 200, { ok: true, relogin: true });
     }
 
@@ -386,6 +407,7 @@ function serveStatic(req, res, pathname) {
   res.writeHead(200, {
     'Content-Type': MIME[ext] || 'application/octet-stream',
     'Cache-Control': isHashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+    ...SECURITY_HEADERS,
   });
   fs.createReadStream(full).pipe(res);
 }

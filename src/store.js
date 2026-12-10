@@ -115,8 +115,8 @@ export async function adminCheck() {
   }
 }
 
-export async function adminChangePassword(password) {
-  await api('/admin/password', { method: 'POST', body: { password }, admin: true });
+export async function adminChangePassword(current, password) {
+  await api('/admin/password', { method: 'POST', body: { current, password }, admin: true });
   setToken('');
 }
 

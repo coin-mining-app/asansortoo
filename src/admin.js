@@ -33,7 +33,7 @@ import {
 } from './store.js';
 import { KIND_FIELDS, FINISHES, defaultParams } from './partsModel.js';
 import { PartViewer } from './viewer.js';
-import { toast, $, $$, faDate, faDateTime, digits, phoneHref, whatsappHref } from './ui.js';
+import { toast, $, $$, faDate, faDateTime, digits, phoneHref, whatsappHref, escapeHtml } from './ui.js';
 import { thumbUrl } from './thumbs.js';
 
 const shop = state();
@@ -151,7 +151,7 @@ function renderDashboard() {
           (order) => `
       <div class="row-item">
         <div class="row-main">
-          <b>${order.name || 'سفارش'}</b>
+          <b>${escapeHtml(order.name) || 'سفارش'}</b>
           <small>${order.code} • ${faDate(order.at)} • ${faNum(order.items?.length || 0)} قلم</small>
         </div>
         <span class="row-price">${money(order.total)}</span>
@@ -168,7 +168,7 @@ function renderDashboard() {
           (message) => `
       <div class="row-item">
         <div class="row-main">
-          <b>${message.name} • ${message.phone}</b>
+          <b>${escapeHtml(message.name)} • ${escapeHtml(message.phone)}</b>
           <small>${message.kind === 'inquiry' ? 'استعلام قیمت' : 'مشاوره'}${
             message.productName ? ` • ${message.productName}` : ''
           } • ${faDate(message.at)}</small>
@@ -364,10 +364,10 @@ function renderOrders() {
           (order) => `
       <div class="row-item order-row" data-order="${order.code}">
         <div class="row-main">
-          <b>${order.name} • <a href="${phoneHref(order.phone)}">${order.phone}</a></b>
-          <small>${order.code} • ${faDateTime(order.at)}${order.city ? ` • ${order.city}` : ''}</small>
-          <small>${order.address || '—'}${order.postal ? ` • کد پستی ${order.postal}` : ''}</small>
-          ${order.note ? `<small class="order-note">یادداشت: ${order.note}</small>` : ''}
+          <b>${escapeHtml(order.name)} • <a href="${phoneHref(order.phone)}">${escapeHtml(order.phone)}</a></b>
+          <small>${order.code} • ${faDateTime(order.at)}${order.city ? ` • ${escapeHtml(order.city)}` : ''}</small>
+          <small>${escapeHtml(order.address) || '—'}${order.postal ? ` • کد پستی ${escapeHtml(order.postal)}` : ''}</small>
+          ${order.note ? `<small class="order-note">یادداشت: ${escapeHtml(order.note)}</small>` : ''}
           <div class="order-items">
             ${(order.items || [])
               .map((item) => `<span><span>${item.name} × ${faNum(item.qty)}</span><span>${money(item.price * item.qty)}</span></span>`)
@@ -429,14 +429,14 @@ function renderMessages() {
           (message) => `
       <div class="row-item message-row">
         <div class="row-main">
-          <b>${message.name} • <a href="${phoneHref(message.phone)}">${message.phone}</a></b>
+          <b>${escapeHtml(message.name)} • <a href="${phoneHref(message.phone)}">${escapeHtml(message.phone)}</a></b>
           <small>
             <span class="pill ${message.kind === 'inquiry' ? 'gold' : ''}">${message.kind === 'inquiry' ? 'استعلام قیمت' : 'مشاوره'}</span>
             ${faDateTime(message.at)}
-            ${message.email ? ` • ${message.email}` : ''}
+            ${message.email ? ` • ${escapeHtml(message.email)}` : ''}
           </small>
-          ${message.productName ? `<small>قطعه: ${message.productName} • تعداد: ${faNum(message.qty)}</small>` : ''}
-          ${message.text ? `<p class="message-text">${message.text}</p>` : ''}
+          ${message.productName ? `<small>قطعه: ${escapeHtml(message.productName)} • تعداد: ${faNum(message.qty)}</small>` : ''}
+          ${message.text ? `<p class="message-text">${escapeHtml(message.text)}</p>` : ''}
         </div>
         <div class="row-actions message-actions">
           <a class="icon-btn" href="${whatsappHref(message.phone)}" target="_blank" rel="noopener" title="واتساپ">◉</a>
@@ -456,7 +456,7 @@ function renderMessages() {
         .map(
           (subscriber) => `
       <div class="row-item">
-        <div class="row-main"><b>${subscriber.email}</b><small>${faDate(subscriber.at)}</small></div>
+        <div class="row-main"><b>${escapeHtml(subscriber.email)}</b><small>${faDate(subscriber.at)}</small></div>
         <button class="icon-btn danger" data-sub-del="${subscriber.email}" title="حذف">🗑</button>
       </div>`
         )
@@ -570,6 +570,12 @@ $('#settings-form').addEventListener('submit', (event) => {
   next.features = features;
 
   const pass = $('#s-password').value.trim();
+  const currentPass = $('#s-password-current').value.trim();
+
+  if (pass && !currentPass) {
+    toast('برای تغییر رمز، رمز فعلی را هم وارد کنید.');
+    return;
+  }
 
   guarded(async () => {
     data.settings = await adminSaveSettings(next);
@@ -579,7 +585,7 @@ $('#settings-form').addEventListener('submit', (event) => {
     renderSettings();
 
     if (pass) {
-      await adminChangePassword(pass);
+      await adminChangePassword(currentPass, pass);
       toast('رمز تغییر کرد؛ دوباره وارد شوید.');
       setTimeout(() => location.reload(), 900);
     }

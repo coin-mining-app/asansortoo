@@ -379,7 +379,7 @@ export function removeSubscriber(email) {
 
 export function createSession() {
   const token = crypto.randomBytes(24).toString('hex');
-  const expires = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  const expires = Date.now() + 7 * 24 * 60 * 60 * 1000;
   db.prepare('INSERT INTO sessions (token, at, expires) VALUES (?, ?, ?)').run(token, new Date().toISOString(), expires);
   return token;
 }
@@ -403,8 +403,10 @@ export function checkPassword(password) {
   return verifyPassword(password, metaGet('admin_password'));
 }
 
-export function changePassword(password) {
+export function changePassword(currentPassword, password) {
+  if (!checkPassword(currentPassword)) throw new ApiError(400, 'رمز فعلی درست نیست.');
   if (String(password).length < 6) throw new ApiError(400, 'رمز جدید باید حداقل ۶ کاراکتر باشد.');
+  if (String(password) === String(currentPassword)) throw new ApiError(400, 'رمز جدید باید با رمز فعلی متفاوت باشد.');
   metaSet('admin_password', hashPassword(password));
   db.exec('DELETE FROM sessions');
 }

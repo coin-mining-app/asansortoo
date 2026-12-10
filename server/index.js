@@ -23,6 +23,7 @@ import {
   createOrder,
   listOrders,
   setOrderStatus,
+  saveAdminOrder,
   removeOrder,
   trackOrder,
   createMessage,
@@ -270,10 +271,18 @@ async function handleApi(req, res, url) {
 
     if (route === 'GET /api/admin/orders') return send(res, 200, { orders: listOrders() });
 
+    if (route === 'POST /api/admin/orders') {
+      const body = await readBody(req);
+      const order = saveAdminOrder(null, body);
+      return send(res, 201, { ok: true, order });
+    }
+
     const orderMatch = pathname.match(/^\/api\/admin\/orders\/([^/]+)$/);
     if (orderMatch && method === 'PATCH') {
       const body = await readBody(req);
-      const order = setOrderStatus(decodeURIComponent(orderMatch[1]), body.status);
+      const code = decodeURIComponent(orderMatch[1]);
+      const simple = Object.keys(body).length === 1 && typeof body.status === 'string';
+      const order = simple ? setOrderStatus(code, body.status) : saveAdminOrder(code, body);
       if (!order) throw new ApiError(404, 'سفارش پیدا نشد.');
       return send(res, 200, { ok: true, order });
     }

@@ -188,6 +188,13 @@ export async function adminDeleteOrder(code) {
   await api(`/admin/orders/${encodeURIComponent(code)}`, { method: 'DELETE', admin: true });
 }
 
+export async function adminSaveOrder(code, order) {
+  const data = code
+    ? await api(`/admin/orders/${encodeURIComponent(code)}`, { method: 'PATCH', body: order, admin: true })
+    : await api('/admin/orders', { method: 'POST', body: order, admin: true });
+  return data.order;
+}
+
 export async function adminMessages() {
   const data = await api('/admin/messages', { admin: true });
   return { messages: data.messages || [], subscribers: data.subscribers || [] };

@@ -47,6 +47,37 @@
 .iu-actions label.btn { cursor: pointer; }
 .image-uploader .fine { margin: 0; }
 
+/* order editor modal */
+.order-panel { width: min(720px, calc(100% - 32px)); padding: 34px 26px 24px; }
+.order-panel h2 { margin: 6px 0 2px; font-size: 22px; }
+.order-panel #order-editor-code { margin: 0 0 18px; }
+.order-panel .editor-form { display: flex; flex-direction: column; gap: 14px; }
+.order-panel .editor-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+
+.order-edit-items { display: flex; flex-direction: column; gap: 8px; }
+.order-edit-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.oei-head { display: flex; align-items: center; gap: 10px; }
+.oei-head b { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; }
+.oei-head .fine { margin: 0; white-space: nowrap; color: var(--gold-2); }
+.oei-fields { display: grid; grid-template-columns: 100px 1fr; gap: 10px; }
+.oei-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--fine, #93a0ae); }
+.order-edit-item input { height: 34px; }
+.order-add-item { display: grid; grid-template-columns: 1fr 80px auto; gap: 8px; margin-top: 10px; }
+.order-total-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(220, 181, 109, 0.25); background: rgba(220, 181, 109, 0.07); font-size: 13px; }
+.order-total-line b { font-size: 16px; color: var(--gold-2); }
+
+@media (max-width: 600px) {
+  .order-add-item { grid-template-columns: 1fr; }
+}
+
 /* editor preview is sticky-ish and must keep canvas sizing */
 .editor-preview .preview-canvas { position: relative; }
 

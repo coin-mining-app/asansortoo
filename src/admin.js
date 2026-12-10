@@ -15,6 +15,7 @@ import {
   adminSaveSettings,
   adminSetOrderStatus,
   adminDeleteOrder,
+  adminSaveOrder,
   adminSetMessageHandled,
   adminDeleteMessage,
   adminDeleteSubscriber,
@@ -64,7 +65,8 @@ async function guarded(action) {
 const TITLES = {
   dashboard: ['داشبورد', 'نمای کلی فروشگاه'],
   products: ['محصولات', 'افزودن، ویرایش و حذف قطعات'],
-  orders: ['سفارش‌ها', 'سفارش‌های ثبت‌شده و وضعیت ارسال'],
+  orders: ['سفارش‌ها', 'ویرایش سفارش‌ها، اقلام و وضعیت ارسال'],
+  customers: ['مشتریان', 'هر کس سفارشی ثبت کرده باشد'],
   messages: ['درخواست‌ها', 'استعلام قیمت، مشاوره و خبرنامه'],
   categories: ['دسته‌بندی‌ها', 'گروه‌بندی قطعات فروشگاه'],
   settings: ['تنظیمات سایت', 'متن‌ها، تماس، شرایط فروش و پشتیبان‌گیری'],
@@ -103,6 +105,7 @@ function applyData(next) {
   fillCategorySelects();
   renderProducts();
   renderOrders();
+  renderCustomers();
   renderMessages();
   renderCategories();
   renderSettings();
@@ -380,6 +383,7 @@ function renderOrders() {
             .map(([value, label]) => `<option value="${value}" ${order.status === value ? 'selected' : ''}>${label}</option>`)
             .join('')}
         </select>
+        <button class="icon-btn" data-order-edit="${order.code}" title="ویرایش سفارش">✎</button>
         <button class="icon-btn danger" data-order-del="${order.code}" title="حذف سفارش">🗑</button>
       </div>`
         )
@@ -408,6 +412,11 @@ $('#orders-list').addEventListener('change', (event) => {
 });
 
 $('#orders-list').addEventListener('click', (event) => {
+  const edit = event.target.closest('[data-order-edit]');
+  if (edit) {
+    openOrderEditor(edit.dataset.orderEdit);
+    return;
+  }
   const del = event.target.closest('[data-order-del]');
   if (!del) return;
   if (!confirm('این سفارش حذف شود؟')) return;
@@ -415,6 +424,236 @@ $('#orders-list').addEventListener('click', (event) => {
     await adminDeleteOrder(del.dataset.orderDel);
     data.orders = data.orders.filter((order) => order.code !== del.dataset.orderDel);
     renderOrders();
+    renderDashboard();
+    toast('سفارش حذف شد');
+  });
+});
+
+/* ================= customers ================= */
+
+const customerFilter = { q: '' };
+
+function customerList() {
+  const map = new Map();
+  for (const order of data.orders) {
+    const key = order.phoneKey || order.phone || order.code;
+    const entry = map.get(key) || {
+      key,
+      name: order.name,
+      phone: order.phone,
+      city: order.city || '',
+      count: 0,
+      total: 0,
+      last: order.at,
+      lastCode: order.code,
+    };
+    entry.count += 1;
+    if (order.status !== 'canceled') entry.total += order.total || 0;
+    if (new Date(order.at) >= new Date(entry.last)) {
+      entry.last = order.at;
+      entry.lastCode = order.code;
+      entry.name = order.name;
+      entry.phone = order.phone;
+      entry.city = order.city || entry.city;
+    }
+    map.set(key, entry);
+  }
+  return [...map.values()].sort((a, b) => new Date(b.last) - new Date(a.last));
+}
+
+function renderCustomers() {
+  const query = customerFilter.q.trim().toLowerCase();
+  const items = customerList().filter((customer) =>
+    !query || `${customer.name} ${customer.phone} ${customer.city}`.toLowerCase().includes(query)
+  );
+
+  $('#nav-customers-count').textContent = faNum(customerList().length);
+  $('#customers-list').innerHTML = items.length
+    ? items
+        .map(
+          (customer) => `
+      <div class="row-item">
+        <div class="row-main">
+          <b>${escapeHtml(customer.name)} • <a href="${phoneHref(customer.phone)}">${escapeHtml(customer.phone)}</a></b>
+          <small>${customer.city ? `${escapeHtml(customer.city)} • ` : ''}${faNum(customer.count)} سفارش • آخرین خرید ${faDate(customer.last)}</small>
+        </div>
+        <span class="row-price">${money(customer.total)}</span>
+        <div class="row-actions">
+          <a class="icon-btn" href="${whatsappHref(customer.phone)}" target="_blank" rel="noopener" title="واتساپ">◉</a>
+          <button class="btn ghost small" data-cust-orders="${escapeHtml(customer.phone)}">سفارش‌ها</button>
+        </div>
+      </div>`
+        )
+        .join('')
+    : '<div class="muted-empty">هنوز مشتری‌ای ثبت نشده است.</div>';
+}
+
+$('#customer-search').addEventListener('input', (event) => {
+  customerFilter.q = event.target.value;
+  renderCustomers();
+});
+
+$('#customers-list').addEventListener('click', (event) => {
+  const go = event.target.closest('[data-cust-orders]');
+  if (!go) return;
+  orderFilter.q = go.dataset.custOrders;
+  orderFilter.status = 'all';
+  $('#order-search').value = orderFilter.q;
+  $('#order-filter').value = 'all';
+  switchTab('orders');
+  renderOrders();
+});
+
+/* ================= order editor ================= */
+
+const orderModal = $('#order-editor');
+let orderCode = null;
+let orderItems = [];
+
+function orderItemsTotal() {
+  return orderItems.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
+}
+
+function renderOrderItems() {
+  $('#order-edit-items').innerHTML = orderItems.length
+    ? orderItems
+        .map(
+          (item, index) => `
+      <div class="order-edit-item" data-oi="${index}">
+        <div class="oei-head">
+          <b>${escapeHtml(item.name)}</b>
+          <span class="fine">${money((Number(item.price) || 0) * (Number(item.qty) || 0))}</span>
+          <button type="button" class="icon-btn danger" data-oi-del="${index}" title="حذف قلم">×</button>
+        </div>
+        <div class="oei-fields">
+          <label>تعداد<input type="number" min="1" max="999" value="${item.qty}" data-oi-qty="${index}" /></label>
+          <label>قیمت واحد (تومان)<input type="number" min="0" step="1000" value="${item.price}" data-oi-price="${index}" /></label>
+        </div>
+      </div>`
+        )
+        .join('')
+    : '<div class="muted-empty">هیچ قلمی ندارد؛ از پایین اضافه کنید.</div>';
+  $('#order-total').textContent = money(orderItemsTotal());
+}
+
+function fillOrderProductSelect() {
+  $('#oi-product').innerHTML = data.products
+    .filter((product) => !product.inquiry)
+    .map((product) => `<option value="${product.id}">${escapeHtml(product.name)} — ${money(product.price)}</option>`)
+    .join('');
+}
+
+function openOrderEditor(code) {
+  const order = code ? data.orders.find((item) => item.code === code) : null;
+  orderCode = order ? order.code : null;
+  orderItems = order ? JSON.parse(JSON.stringify(order.items || [])) : [];
+
+  $('#order-editor-title').textContent = order ? 'ویرایش سفارش' : 'سفارش جدید';
+  $('#order-editor-code').textContent = order ? `${order.code} • ${faDateTime(order.at)}` : 'با ذخیره، کد سفارش ساخته می‌شود.';
+  $('#o-name').value = order?.name || '';
+  $('#o-phone').value = order?.phone || '';
+  $('#o-city').value = order?.city || '';
+  $('#o-postal').value = order?.postal || '';
+  $('#o-address').value = order?.address || '';
+  $('#o-note').value = order?.note || '';
+  $('#o-status').innerHTML = Object.entries(ORDER_STATUSES)
+    .map(([value, label]) => `<option value="${value}">${label}</option>`)
+    .join('');
+  $('#o-status').value = order?.status || 'new';
+  $('#o-delete').hidden = !order;
+
+  fillOrderProductSelect();
+  renderOrderItems();
+
+  orderModal.classList.add('open');
+  orderModal.setAttribute('aria-hidden', 'false');
+  setTimeout(() => $('#o-name').focus(), 60);
+}
+
+function closeOrderEditor() {
+  orderModal.classList.remove('open');
+  orderModal.setAttribute('aria-hidden', 'true');
+}
+
+$$('[data-order-close]').forEach((element) => element.addEventListener('click', closeOrderEditor));
+$('#new-order').addEventListener('click', () => openOrderEditor(null));
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && orderModal.classList.contains('open')) closeOrderEditor();
+});
+
+$('#order-edit-items').addEventListener('input', (event) => {
+  const qty = event.target.closest('[data-oi-qty]');
+  const price = event.target.closest('[data-oi-price]');
+  if (qty) orderItems[Number(qty.dataset.oiQty)].qty = Math.max(1, Number(qty.value) || 1);
+  if (price) orderItems[Number(price.dataset.oiPrice)].price = Math.max(0, Number(price.value) || 0);
+  if (qty || price) {
+    const row = event.target.closest('[data-oi]');
+    const item = orderItems[Number(row?.dataset.oi)];
+    if (row && item) row.querySelector('.oei-head .fine').textContent = money((Number(item.price) || 0) * (Number(item.qty) || 0));
+    $('#order-total').textContent = money(orderItemsTotal());
+  }
+});
+
+$('#order-edit-items').addEventListener('click', (event) => {
+  const del = event.target.closest('[data-oi-del]');
+  if (!del) return;
+  orderItems.splice(Number(del.dataset.oiDel), 1);
+  renderOrderItems();
+});
+
+$('#oi-add').addEventListener('click', () => {
+  const product = data.products.find((item) => item.id === $('#oi-product').value);
+  if (!product) return;
+  const qty = Math.max(1, Number($('#oi-qty').value) || 1);
+  orderItems.push({ id: product.id, name: product.name, sku: product.sku || '', unit: product.unit || 'عدد', price: product.price, qty, color: product.model?.color || null });
+  $('#oi-qty').value = 1;
+  renderOrderItems();
+});
+
+$('#order-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!orderItems.length) {
+    toast('حداقل یک قلم به سفارش اضافه کنید.');
+    return;
+  }
+  const payload = {
+    name: $('#o-name').value.trim(),
+    phone: $('#o-phone').value.trim(),
+    city: $('#o-city').value.trim(),
+    postal: $('#o-postal').value.trim(),
+    address: $('#o-address').value.trim(),
+    note: $('#o-note').value.trim(),
+    status: $('#o-status').value,
+    items: orderItems,
+  };
+  if (!payload.name || !payload.phone) {
+    toast('نام و شماره تماس را پر کنید.');
+    return;
+  }
+
+  guarded(async () => {
+    const saved = await adminSaveOrder(orderCode, payload);
+    const index = data.orders.findIndex((order) => order.code === saved.code);
+    if (index >= 0) data.orders[index] = saved;
+    else data.orders.unshift(saved);
+    closeOrderEditor();
+    renderOrders();
+    renderCustomers();
+    renderDashboard();
+    toast(orderCode ? 'سفارش به‌روز شد' : `سفارش ساخته شد: ${saved.code}`);
+  });
+});
+
+$('#o-delete').addEventListener('click', () => {
+  if (!orderCode) return;
+  if (!confirm('این سفارش برای همیشه حذف شود؟')) return;
+  guarded(async () => {
+    await adminDeleteOrder(orderCode);
+    data.orders = data.orders.filter((order) => order.code !== orderCode);
+    closeOrderEditor();
+    renderOrders();
+    renderCustomers();
     renderDashboard();
     toast('سفارش حذف شد');
   });

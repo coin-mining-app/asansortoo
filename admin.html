@@ -39,6 +39,10 @@
             <span class="ani-ico">✉</span> سفارش‌ها
             <span class="ani-count" id="nav-orders-count">۰</span>
           </button>
+          <button class="admin-nav-item" data-tab="customers">
+            <span class="ani-ico">☺</span> مشتریان
+            <span class="ani-count" id="nav-customers-count">۰</span>
+          </button>
           <button class="admin-nav-item" data-tab="messages">
             <span class="ani-ico">☎</span> درخواست‌ها
             <span class="ani-count" id="nav-messages-count">۰</span>
@@ -142,6 +146,7 @@
           <div class="panel-card">
             <div class="panel-head">
               <h3>سفارش‌های فروشگاه</h3>
+              <button class="btn gold small" id="new-order">＋ سفارش جدید</button>
               <div class="toolbar" style="margin: 0">
                 <select id="order-filter" aria-label="وضعیت سفارش">
                   <option value="all">همه وضعیت‌ها</option>
@@ -157,6 +162,22 @@
               </div>
             </div>
             <div class="list-rows" id="orders-list"></div>
+          </div>
+        </section>
+
+        <!-- customers -->
+        <section class="tab-panel" data-panel="customers">
+          <div class="panel-card">
+            <div class="panel-head">
+              <h3>مشتریان</h3>
+              <span class="fine">هر کس سفارشی ثبت کرده باشد، اینجا هست.</span>
+            </div>
+            <div class="toolbar">
+              <div class="search-wrap">
+                <input id="customer-search" type="search" placeholder="نام، شماره یا شهر…" />
+              </div>
+            </div>
+            <div class="list-rows" id="customers-list"></div>
           </div>
         </section>
 
@@ -382,6 +403,48 @@
             <span class="fine">با تغییر هر گزینه، مدل و تصویر محصول به‌روز می‌شود.</span>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- order editor -->
+    <div class="modal" id="order-editor" aria-hidden="true">
+      <div class="modal-backdrop" data-order-close></div>
+      <div class="modal-panel order-panel" role="dialog" aria-modal="true">
+        <button class="modal-close" data-order-close aria-label="بستن">×</button>
+        <h2 id="order-editor-title">ویرایش سفارش</h2>
+        <p class="fine" id="order-editor-code"></p>
+        <form id="order-form" class="editor-form" autocomplete="off">
+          <div class="field-row">
+            <div class="field"><label for="o-name">نام مشتری</label><input id="o-name" required /></div>
+            <div class="field"><label for="o-phone">شماره تماس</label><input id="o-phone" required inputmode="tel" /></div>
+          </div>
+          <div class="field-row three">
+            <div class="field"><label for="o-city">شهر</label><input id="o-city" /></div>
+            <div class="field"><label for="o-postal">کد پستی</label><input id="o-postal" inputmode="numeric" /></div>
+            <div class="field"><label for="o-status">وضعیت سفارش</label><select id="o-status"></select></div>
+          </div>
+          <div class="field"><label for="o-address">نشانی</label><input id="o-address" /></div>
+          <div class="field"><label for="o-note">یادداشت داخلی</label><textarea id="o-note" rows="2"></textarea></div>
+
+          <div class="field">
+            <label>اقلام سفارش</label>
+            <div class="order-edit-items" id="order-edit-items"></div>
+            <div class="order-add-item">
+              <select id="oi-product" aria-label="قطعه"></select>
+              <input id="oi-qty" type="number" min="1" max="999" value="1" aria-label="تعداد" />
+              <button class="btn ghost small" type="button" id="oi-add">افزودن قلم</button>
+            </div>
+            <p class="fine">قیمت هر قلم را می‌توانید مستقیم عوض کنید؛ جمع سفارش خودکار حساب می‌شود.</p>
+          </div>
+
+          <div class="order-total-line">جمع کل: <b id="order-total">—</b></div>
+
+          <div class="editor-actions">
+            <button class="btn gold" type="submit">ذخیره سفارش</button>
+            <button class="btn ghost" type="button" data-order-close>انصراف</button>
+            <button class="btn ghost danger" type="button" id="o-delete" hidden>حذف سفارش</button>
+          </div>
+        </form>
       </div>
     </div>
 

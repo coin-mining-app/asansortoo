@@ -302,6 +302,72 @@ export function setOrderStatus(code, status) {
   return order;
 }
 
+const ORDER_STATUS_KEYS = ['new', 'processing', 'shipped', 'delivered', 'canceled'];
+
+/* ویرایش کامل سفارش از پنل ادمین؛ با کد خالی، سفارش تازه ساخته می‌شود */
+export function saveAdminOrder(code, patch = {}) {
+  const key = String(code || '').trim().toUpperCase();
+  const row = key ? db.prepare('SELECT data FROM orders WHERE code = ?').get(key) : null;
+  if (key && !row) return null;
+
+  const base = row
+    ? JSON.parse(row.data)
+    : { code: `ARC-${Date.now().toString(36).slice(-5).toUpperCase()}${Math.floor(Math.random() * 9)}`, at: new Date().toISOString(), status: 'new', items: [], total: 0 };
+
+  const products = new Map(getProducts().map((product) => [product.id, product]));
+  const items = Array.isArray(patch.items)
+    ? patch.items
+        .map((item) => {
+          const product = products.get(String(item.id || ''));
+          const name = product ? product.name : String(item.name || '').trim().slice(0, 120);
+          const price = Number.isFinite(Number(item.price))
+            ? Math.max(0, Math.round(Number(item.price)))
+            : Number(product?.price) || 0;
+          const qty = Math.max(1, Math.min(999, Number(item.qty) || 1));
+          if (!name) return null;
+          return {
+            id: product ? product.id : String(item.id || `custom-${Math.random().toString(36).slice(2, 7)}`),
+            name,
+            sku: product?.sku || String(item.sku || '').slice(0, 40),
+            unit: product?.unit || String(item.unit || 'عدد').slice(0, 20),
+            price,
+            qty,
+            color: item.color || product?.model?.color || null,
+          };
+        })
+        .filter(Boolean)
+    : base.items;
+
+  if (!items.length) throw new ApiError(400, 'سفارش باید حداقل یک قلم داشته باشد.');
+
+  const status = ORDER_STATUS_KEYS.includes(patch.status) ? patch.status : base.status;
+  const str = (value, max, fallback = '') => (value === undefined ? fallback : String(value).trim().slice(0, max));
+
+  const order = {
+    ...base,
+    status,
+    name: str(patch.name, 80, base.name),
+    phone: str(patch.phone, 20, base.phone),
+    city: str(patch.city, 60, base.city || ''),
+    address: str(patch.address, 500, base.address || ''),
+    postal: str(patch.postal, 20, base.postal || ''),
+    note: str(patch.note, 500, base.note || ''),
+    shipping: str(patch.shipping, 20, base.shipping || 'pist'),
+    items,
+    total: items.reduce((sum, item) => sum + item.price * item.qty, 0),
+  };
+  order.phoneKey = normalizePhone(order.phone);
+  if (!order.name || !order.phone) throw new ApiError(400, 'نام و شماره تماس الزامی است.');
+
+  db.prepare('INSERT OR REPLACE INTO orders (code, at, status, data) VALUES (?, ?, ?, ?)').run(
+    order.code,
+    order.at,
+    order.status,
+    JSON.stringify(order)
+  );
+  return order;
+}
+
 export function removeOrder(code) {
   return db.prepare('DELETE FROM orders WHERE code = ?').run(code).changes > 0;
 }

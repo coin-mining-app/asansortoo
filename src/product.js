@@ -1,7 +1,9 @@
 import './styles.css';
 import './shop.css';
 import './shop-pages.css';
-import { state, loadShop, money, faNum, categoryName, productById, stockInfo } from './store.js';
+import { state, loadShop, money, faNum, categoryName, productById, stockInfo, unitPrice, wholesaleApplies } from './store.js';
+import { mountCompare, compareAdd } from './compare.js';
+import { applyProductSeo } from './seo.js';
 import { addToCart } from './cart.js';
 import { mountShell, bindNewsletter, toast, $ } from './ui.js';
 import { thumbUrl } from './thumbs.js';
@@ -89,6 +91,24 @@ async function show3D() {
   }
 }
 
+/* قیمت واحد با احتساب قیمت عمده و نمایش آن */
+function updatePrice() {
+  if (!product) return;
+  const price = $('#pv-price');
+  const note = $('#pv-wholesale');
+  price.textContent = product.inquiry ? 'قیمت استعلامی' : money(unitPrice(product, qty));
+  price.classList.toggle('inquiry-price', product.inquiry);
+  const hasWholesale = !product.inquiry && Number(product.wholesalePrice) > 0 && Number(product.wholesaleMin) >= 2;
+  if (note) {
+    note.hidden = !hasWholesale;
+    if (hasWholesale) {
+      note.textContent = wholesaleApplies(product, qty)
+        ? `قیمت عمده برای ${faNum(qty)} عدد اعمال شد`
+        : `از ${faNum(product.wholesaleMin)} عدد، هر ${money(product.wholesalePrice)}`;
+    }
+  }
+}
+
 function setMediaTab(mode) {
   document.querySelectorAll('[data-media]').forEach((button) => {
     button.classList.toggle('active', button.dataset.media === mode);
@@ -172,9 +192,7 @@ function renderProduct() {
   const settings = shop.settings;
   const stock = stockInfo(product.stock);
 
-  document.title = `${product.name} | ${settings.brand}`;
-  const meta = document.querySelector('meta[name="description"]');
-  if (meta) meta.setAttribute('content', product.desc || product.name);
+  applyProductSeo(product, settings);
 
   setText('#crumb-cat', categoryName(product.category));
   setText('#crumb-name', product.name);
@@ -190,8 +208,7 @@ function renderProduct() {
   stockElement.className = `stock-pill ${stock.cls}`;
   stockElement.textContent = stock.text;
 
-  $('#pv-price').textContent = product.inquiry ? 'قیمت استعلامی' : money(product.price);
-  $('#pv-price').classList.toggle('inquiry-price', product.inquiry);
+  updatePrice();
 
   $('#pv-features').innerHTML = (product.features || []).map((feature) => `<li>${feature}</li>`).join('');
 
@@ -236,13 +253,21 @@ $('#pv-colors').addEventListener('click', (event) => {
   renderSwatches();
 });
 
+const maxQty = () => Math.max(1, Math.min(99, Number(product?.stock) || 1));
+
 $('#pv-plus').addEventListener('click', () => {
-  qty = Math.min(99, qty + 1);
+  qty = Math.min(maxQty(), qty + 1);
   $('#pv-qty').textContent = faNum(qty);
+  updatePrice();
 });
 $('#pv-minus').addEventListener('click', () => {
   qty = Math.max(1, qty - 1);
   $('#pv-qty').textContent = faNum(qty);
+  updatePrice();
+});
+
+$('#pv-compare')?.addEventListener('click', () => {
+  if (product) compareAdd(product);
 });
 $('#pv-spin').addEventListener('click', (event) => {
   const active = event.currentTarget.classList.toggle('active');
@@ -330,6 +355,7 @@ async function boot() {
     return;
   }
   mountShell();
+  mountCompare();
   bindNewsletter();
   document.querySelectorAll('[data-phone]').forEach((element) => (element.textContent = shop.settings.phone));
 

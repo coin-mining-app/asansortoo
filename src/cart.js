@@ -1,5 +1,5 @@
 /* سبد خرید — در مرورگر مشتری نگه داشته می‌شود و هنگام ثبت سفارش به سرور می‌رود */
-import { money, faNum, categoryName, productById, stockInfo } from './store.js';
+import { money, faNum, categoryName, productById, stockInfo, unitPrice, wholesaleApplies } from './store.js';
 import { thumbUrl } from './thumbs.js';
 
 const CART_KEY = 'arca_cart_v2';
@@ -42,7 +42,7 @@ export function cartCount() {
 }
 
 export function cartTotal() {
-  return cartRows().reduce((sum, row) => sum + (row.product.inquiry ? 0 : row.product.price * row.qty), 0);
+  return cartRows().reduce((sum, row) => sum + (row.product.inquiry ? 0 : unitPrice(row.product, row.qty) * row.qty), 0);
 }
 
 export function hasInquiryItems() {
@@ -54,18 +54,27 @@ function changed(detail = {}) {
   document.dispatchEvent(new CustomEvent('cart:change', { detail }));
 }
 
+const stockCap = (product) => Math.max(1, Math.min(99, Number(product?.stock) || 0));
+
 export function addToCart(product, color, qty = 1) {
   const key = `${product.id}|${color || product.model?.color || ''}`;
+  const cap = stockCap(product);
   const existing = items.find((item) => item.key === key);
-  if (existing) existing.qty = Math.min(99, existing.qty + qty);
-  else items.push({ key, productId: product.id, color: color || product.model?.color || '', qty: Math.max(1, Math.min(99, qty)) });
+  if (existing) existing.qty = Math.min(cap, existing.qty + qty);
+  else
+    items.push({
+      key,
+      productId: product.id,
+      color: color || product.model?.color || '',
+      qty: Math.max(1, Math.min(cap, qty)),
+    });
   changed({ added: product });
 }
 
 export function setQty(key, qty) {
   const item = items.find((entry) => entry.key === key);
   if (!item) return;
-  item.qty = Math.max(1, Math.min(99, qty));
+  item.qty = Math.max(1, Math.min(stockCap(productById(item.productId)), qty));
   changed();
 }
 
@@ -136,7 +145,9 @@ export function renderCart() {
         <img src="${thumbUrl(row.product)}" alt="${row.product.name}" loading="lazy" />
         <div class="qi-body">
           <b>${row.product.name}</b>
-          <small>${categoryName(row.product.category)} • ${row.product.inquiry ? 'قیمت استعلامی' : money(row.product.price)}</small>
+          <small>${categoryName(row.product.category)} • ${
+            row.product.inquiry ? 'قیمت استعلامی' : money(unitPrice(row.product, row.qty))
+          }${wholesaleApplies(row.product, row.qty) ? ' • قیمت عمده' : ''}</small>
           <span class="stock-pill ${stockInfo(row.product.stock).cls}">${stockInfo(row.product.stock).text}</span>
         </div>
         <div class="qi-actions">

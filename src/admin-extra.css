@@ -147,3 +147,31 @@
   margin-inline-start: 6px;
 }
 .ani-count[hidden] { display: none; }
+
+/* فاکتور چاپی */
+.print-area { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff !important; }
+  .admin-shell, .login, .modal, .toasts, .aurora, .contact-fab { display: none !important; }
+  .print-area {
+    display: block !important;
+    color: #111;
+    font-family: Vazirmatn, Tahoma, sans-serif;
+    padding: 0;
+  }
+  .print-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #222; padding-bottom: 10px; margin-bottom: 14px; }
+  .print-head h1 { font-size: 22px; margin: 0 0 4px; }
+  .print-head p { margin: 0; font-size: 12px; color: #444; }
+  .print-meta { text-align: left; font-size: 12px; line-height: 1.9; display: flex; flex-direction: column; }
+  .print-meta b { font-size: 16px; }
+  .print-customer { display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 12px; margin-bottom: 12px; }
+  .print-customer p { margin: 0; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .print-table th, .print-table td { border: 1px solid #999; padding: 6px 8px; text-align: right; }
+  .print-table thead th { background: #eee; }
+  .print-table tfoot td { font-weight: 700; background: #f6f6f6; }
+  .print-note { font-size: 11px; color: #555; margin: 10px 0 0; }
+  .print-sign { display: flex; justify-content: space-between; margin-top: 40px; font-size: 12px; color: #333; }
+  .print-sign span { border-top: 1px solid #999; padding-top: 6px; width: 40%; text-align: center; }
+}

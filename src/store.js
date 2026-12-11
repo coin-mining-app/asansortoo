@@ -83,6 +83,19 @@ export function searchText(product) {
   );
 }
 
+/* قیمت هر واحد با احتساب قیمت عمده */
+export function unitPrice(product, qty) {
+  const count = Number(qty) || 1;
+  const wholesale = Number(product?.wholesalePrice) || 0;
+  const min = Number(product?.wholesaleMin) || 0;
+  if (wholesale > 0 && min >= 2 && count >= min) return wholesale;
+  return Number(product?.price) || 0;
+}
+
+export function wholesaleApplies(product, qty) {
+  return unitPrice(product, qty) < (Number(product?.price) || 0);
+}
+
 export function stockInfo(stock) {
   const count = Number(stock) || 0;
   if (count <= 0) return { cls: 'out', text: 'ناموجود' };
@@ -292,6 +305,22 @@ export async function adminBackup() {
 
 export async function adminReset() {
   await api('/admin/reset', { method: 'POST', admin: true });
+}
+
+export async function adminBackups() {
+  return api('/admin/backups', { admin: true });
+}
+
+export async function adminRunBackup() {
+  return api('/admin/backups', { method: 'POST', admin: true });
+}
+
+export async function adminDownloadBackup(name) {
+  const response = await fetch(`/api/admin/backups/${encodeURIComponent(name)}`, {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!response.ok) throw new Error('دریافت نسخهٔ پشتیبان انجام نشد.');
+  return response.blob();
 }
 
 export async function adminRestore(payload) {

@@ -26,6 +26,9 @@ import {
   adminReset,
   adminAlerts,
   adminSmsTest,
+  adminBackups,
+  adminRunBackup,
+  adminDownloadBackup,
   uploadImage,
   money,
   faNum,
@@ -123,6 +126,7 @@ async function loadAll() {
   applyData(next);
   $('#save-state').textContent = 'متصل به سرور';
   startAlerts();
+  loadBackups();
 }
 
 $('#refresh-data').addEventListener('click', () =>
@@ -389,6 +393,7 @@ function renderOrders() {
             .map(([value, label]) => `<option value="${value}" ${order.status === value ? 'selected' : ''}>${label}</option>`)
             .join('')}
         </select>
+        <button class="icon-btn" data-order-print="${order.code}" title="چاپ فاکتور">🖨</button>
         <button class="icon-btn" data-order-edit="${order.code}" title="ویرایش سفارش">✎</button>
         <button class="icon-btn danger" data-order-del="${order.code}" title="حذف سفارش">🗑</button>
       </div>`
@@ -418,6 +423,12 @@ $('#orders-list').addEventListener('change', (event) => {
 });
 
 $('#orders-list').addEventListener('click', (event) => {
+  const print = event.target.closest('[data-order-print]');
+  if (print) {
+    const order = data.orders.find((item) => item.code === print.dataset.orderPrint);
+    if (order) printInvoice(order);
+    return;
+  }
   const edit = event.target.closest('[data-order-edit]');
   if (edit) {
     openOrderEditor(edit.dataset.orderEdit);
@@ -1129,6 +1140,8 @@ function openEditor(id) {
     $('#p-inquiry').checked = Boolean(product.inquiry);
     $('#p-unit').value = product.unit || 'عدد';
     $('#p-stock').value = product.stock ?? 0;
+    $('#p-wholesale').value = product.wholesalePrice || '';
+    $('#p-wholesale-min').value = product.wholesaleMin || '';
     $('#p-kind').value = product.model?.kind || 'motor';
     $('#p-desc').value = product.desc || '';
     $('#p-features').value = (product.features || []).join('\n');
@@ -1155,6 +1168,8 @@ function openEditor(id) {
     $('#p-color').value = '#c9a45f';
     $('#p-unit').value = 'عدد';
     $('#p-stock').value = 10;
+    $('#p-wholesale').value = '';
+    $('#p-wholesale-min').value = '';
     $('#p-price').value = 10000000;
     $('#p-inquiry').checked = false;
     formModel = { kind: 'motor', color: '#c9a45f', finish: 'paint', params: defaultParams('motor') };
@@ -1374,6 +1389,8 @@ $('#product-form').addEventListener('submit', (event) => {
     inquiry: $('#p-inquiry').checked,
     unit: $('#p-unit').value.trim() || 'عدد',
     stock: Math.max(0, Number($('#p-stock').value) || 0),
+    wholesalePrice: Math.max(0, Number($('#p-wholesale').value) || 0),
+    wholesaleMin: Math.max(0, Math.floor(Number($('#p-wholesale-min').value) || 0)),
     images: [...images],
     image: images[0] || null,
     desc: $('#p-desc').value.trim(),
@@ -1409,6 +1426,127 @@ $('#product-form').addEventListener('submit', (event) => {
     renderCategories();
     renderDashboard();
     toast(existing ? 'قطعه ذخیره شد' : 'قطعه جدید اضافه شد');
+  });
+});
+
+/* ================= invoice ================= */
+
+const PRINT_STATUS = { new: 'جدید', processing: 'در حال پردازش', shipped: 'ارسال شده', delivered: 'تحویل شده', canceled: 'لغو شده' };
+
+function printInvoice(order) {
+  const settings = data.settings || {};
+  const rows = (order.items || [])
+    .map(
+      (item, index) => `
+      <tr>
+        <td>${faNum(index + 1)}</td>
+        <td>${escapeHtml(item.name)}</td>
+        <td>${escapeHtml(item.sku || '—')}</td>
+        <td>${faNum(item.qty)}</td>
+        <td>${money(item.price)}</td>
+        <td>${money(item.price * item.qty)}</td>
+      </tr>`
+    )
+    .join('');
+
+  $('#print-area').innerHTML = `
+    <div class="print-head">
+      <div>
+        <h1>${escapeHtml(settings.brand || 'آسانسورتو')}</h1>
+        <p>${escapeHtml(settings.brandSub || 'قطعات آسانسور')} • ${escapeHtml(settings.phone || '')}</p>
+      </div>
+      <div class="print-meta">
+        <b>فاکتور فروش</b>
+        <span>شماره: ${escapeHtml(order.code)}</span>
+        <span>تاریخ: ${faDate(order.at)}</span>
+        <span>وضعیت: ${PRINT_STATUS[order.status] || order.status}</span>
+      </div>
+    </div>
+    <div class="print-customer">
+      <p><b>خریدار:</b> ${escapeHtml(order.name)}</p>
+      <p><b>موبایل:</b> ${escapeHtml(order.phone)}</p>
+      <p><b>شهر:</b> ${escapeHtml(order.city || '—')}</p>
+      <p><b>نشانی:</b> ${escapeHtml(order.address || '—')}</p>
+      ${order.postal ? `<p><b>کد پستی:</b> ${escapeHtml(order.postal)}</p>` : ''}
+    </div>
+    <table class="print-table">
+      <thead><tr><th>ردیف</th><th>نام قطعه</th><th>کد</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td colspan="5">جمع کل</td><td>${money(order.total)}</td></tr></tfoot>
+    </table>
+    ${order.note ? `<p class="print-note">یادداشت: ${escapeHtml(order.note)}</p>` : ''}
+    <p class="print-note">هزینهٔ ارسال پس از تأیید سفارش اعلام می‌شود. این برگه فاکتور رسمی مالیاتی نیست.</p>
+    <div class="print-sign"><span>مهر و امضای فروشنده</span><span>امضای خریدار</span></div>`;
+
+  window.print();
+}
+
+window.addEventListener('afterprint', () => {
+  const area = $('#print-area');
+  if (area) area.innerHTML = '';
+});
+
+$('#o-print').addEventListener('click', () => {
+  const order = orderCode ? data.orders.find((item) => item.code === orderCode) : null;
+  if (order) printInvoice(order);
+  else toast('اول سفارش را ذخیره کنید، بعد فاکتور بگیرید.');
+});
+
+/* ================= automatic backups ================= */
+
+let backupFiles = [];
+
+function renderBackups(lastAt) {
+  $('#backup-state').textContent = lastAt
+    ? `آخرین نسخهٔ خودکار: ${faDateTime(lastAt)}`
+    : 'هنوز نسخهٔ خودکاری ساخته نشده است.';
+  $('#backup-list').innerHTML = backupFiles.length
+    ? backupFiles
+        .map(
+          (file) => `
+      <div class="row-item">
+        <div class="row-main">
+          <b>${escapeHtml(file.name)}</b>
+          <small>${faDateTime(file.at)} • ${faNum(Math.max(1, Math.round(file.size / 1024)))} کیلوبایت</small>
+        </div>
+        <div class="row-actions">
+          <button class="btn ghost small" data-backup-dl="${escapeHtml(file.name)}">دریافت فایل</button>
+        </div>
+      </div>`
+        )
+        .join('')
+    : '<div class="muted-empty">نسخهٔ خودکاری هنوز ذخیره نشده است.</div>';
+}
+
+async function loadBackups() {
+  try {
+    const result = await adminBackups();
+    backupFiles = result.backups || [];
+    renderBackups(result.lastAt);
+  } catch {
+    renderBackups(null);
+  }
+}
+
+$('#backup-now').addEventListener('click', () =>
+  guarded(async () => {
+    const result = await adminRunBackup();
+    backupFiles = result.backups || [];
+    renderBackups(result.lastAt);
+    toast('نسخهٔ پشتیبان ساخته شد');
+  })
+);
+
+$('#backup-list').addEventListener('click', (event) => {
+  const download = event.target.closest('[data-backup-dl]');
+  if (!download) return;
+  guarded(async () => {
+    const blob = await adminDownloadBackup(download.dataset.backupDl);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = download.dataset.backupDl;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   });
 });
 

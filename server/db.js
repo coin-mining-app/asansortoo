@@ -118,6 +118,12 @@ function normalizeProduct(raw, sort) {
   }
   product.images = images.slice(0, 8);
   product.image = product.images[0] || null;
+  /* قیمت عمده: برای تعداد حداقل مشخص، قیمت واحد کمتر */
+  const wholesalePrice = Math.max(0, Number(product.wholesalePrice) || 0);
+  const wholesaleMin = Math.max(0, Math.floor(Number(product.wholesaleMin) || 0));
+  const useWholesale = wholesalePrice > 0 && wholesaleMin >= 2 && wholesalePrice < (Number(product.price) || 0);
+  product.wholesalePrice = useWholesale ? wholesalePrice : 0;
+  product.wholesaleMin = useWholesale ? wholesaleMin : 0;
   product.attrs = deriveAttrs(product);
   return product;
 }
@@ -190,6 +196,23 @@ export function ensureSeed() {
   }
 
   migrateBrandName();
+  migrateCopy();
+}
+
+/* یک‌بار متن قدیمی «همه با مدل سه‌بعدی زنده» را با متن هم‌خوان با عکس واقعی عوض می‌کند */
+const OLD_HERO_TEXT =
+  'موتور گیرلس، فلکه، درب اتوماتیک، تابلو کنترل و ریل راهنما؛ همه با مدل سه‌بعدی زنده و مشخصات فنی. قطعه را بچرخانید، رنگش را عوض کنید و بعد سفارش دهید.';
+const NEW_HERO_TEXT =
+  'موتور گیرلس، فلکه، درب اتوماتیک، تابلو کنترل و ریل راهنما؛ با عکس واقعی، مدل سه‌بعدی و مشخصات فنی. عکس را ببینید، مدل را در صفحهٔ قطعه بچرخانید و بعد سفارش دهید.';
+
+function migrateCopy() {
+  if (metaGet('content_v3')) return;
+  const stored = getSettings();
+  if (stored.heroText && stored.heroText.trim() === OLD_HERO_TEXT) {
+    stored.heroText = NEW_HERO_TEXT;
+    db.prepare('UPDATE settings SET data = ? WHERE id = 1').run(JSON.stringify(stored));
+  }
+  metaSet('content_v3', '1');
 }
 
 /* یک‌بار نام قدیمی برند (آرکا) را در تنظیمات ذخیره‌شده به نام جدید تغییر می‌دهد. */
@@ -270,6 +293,43 @@ export function saveSettings(settings) {
 
 const normalizePhone = (phone) => toLatinDigits(phone).replace(/[^\d+]/g, '').replace(/^\+98/, '0');
 
+/* قیمت هر واحد با احتساب قیمت عمده */
+export function unitPrice(product, qty) {
+  const count = Number(qty) || 1;
+  const wholesale = Number(product?.wholesalePrice) || 0;
+  const min = Number(product?.wholesaleMin) || 0;
+  if (wholesale > 0 && min >= 2 && count >= min) return wholesale;
+  return Number(product?.price) || 0;
+}
+
+/* موجودی انبار: مقدار را کم یا زیاد می‌کند و هیچ‌وقت منفی نمی‌شود */
+function changeStock(id, delta) {
+  const product = getProduct(id);
+  if (!product) return;
+  putProduct({ id, stock: Math.max(0, (Number(product.stock) || 0) + delta) });
+}
+
+function stockCounts(items) {
+  const map = new Map();
+  for (const item of Array.isArray(items) ? items : []) {
+    const id = String(item?.id || '');
+    if (!id) continue;
+    map.set(id, (map.get(id) || 0) + (Number(item.qty) || 0));
+  }
+  return map;
+}
+
+function applyStock(counts, sign) {
+  for (const [id, qty] of counts) if (qty) changeStock(id, sign * qty);
+}
+
+/* اگر سفارش لغو یا حذف شود، موجودی برگردد */
+function restoreOrderStock(order) {
+  if (!order?.stockApplied) return false;
+  applyStock(stockCounts(order.items), 1);
+  return true;
+}
+
 export function createOrder({ name, phone, city, address, postal, note, shipping, items, customerId }) {
   const products = new Map(getProducts().map((p) => [p.id, p]));
   const cleanItems = [];
@@ -282,12 +342,24 @@ export function createOrder({ name, phone, city, address, postal, note, shipping
       name: product.name,
       sku: product.sku || '',
       unit: product.unit || 'عدد',
-      price: product.price,
+      price: unitPrice(product, qty),
       qty,
       color: item.color || product.model?.color || null,
     });
   }
   if (!cleanItems.length) throw new ApiError(400, 'سبد خرید خالی است یا همهٔ اقلام استعلامی هستند.');
+
+  /* قبل از ثبت، موجودی کافی بودن قطعات را بررسی می‌کنیم */
+  const wanted = stockCounts(cleanItems);
+  const shortages = [];
+  for (const [id, qty] of wanted) {
+    const product = products.get(id);
+    if (!product) continue;
+    if ((Number(product.stock) || 0) < qty) shortages.push(`${product.name} (${Number(product.stock) || 0} عدد)`);
+  }
+  if (shortages.length) {
+    throw new ApiError(409, `موجودی این قطعات کافی نیست: ${shortages.join('، ')}`);
+  }
 
   const total = cleanItems.reduce((sum, item) => sum + item.price * item.qty, 0);
   const code = `ARC-${Date.now().toString(36).slice(-5).toUpperCase()}${Math.floor(Math.random() * 9)}`;
@@ -314,6 +386,10 @@ export function createOrder({ name, phone, city, address, postal, note, shipping
     order.status,
     JSON.stringify(order)
   );
+  /* با ثبت سفارش، موجودی انبار کم می‌شود */
+  applyStock(wanted, -1);
+  order.stockApplied = true;
+  db.prepare('UPDATE orders SET data = ? WHERE code = ?').run(JSON.stringify(order), order.code);
   return order;
 }
 
@@ -327,7 +403,17 @@ export function listOrders() {
 export function setOrderStatus(code, status) {
   const row = db.prepare('SELECT data FROM orders WHERE code = ?').get(code);
   if (!row) return null;
-  const order = { ...JSON.parse(row.data), status };
+  const previous = JSON.parse(row.data);
+  const order = { ...previous, status };
+
+  /* لغو سفارش موجودی را برمی‌گرداند؛ برگشت از لغو دوباره کم می‌کند */
+  if (status === 'canceled' && previous.status !== 'canceled') {
+    if (restoreOrderStock(previous)) order.stockApplied = false;
+  } else if (status !== 'canceled' && previous.status === 'canceled' && !order.stockApplied) {
+    applyStock(stockCounts(order.items), -1);
+    order.stockApplied = true;
+  }
+
   db.prepare('UPDATE orders SET status = ?, data = ? WHERE code = ?').run(status, JSON.stringify(order), code);
   return order;
 }
@@ -350,10 +436,11 @@ export function saveAdminOrder(code, patch = {}) {
         .map((item) => {
           const product = products.get(String(item.id || ''));
           const name = product ? product.name : String(item.name || '').trim().slice(0, 120);
-          const price = Number.isFinite(Number(item.price))
-            ? Math.max(0, Math.round(Number(item.price)))
-            : Number(product?.price) || 0;
           const qty = Math.max(1, Math.min(999, Number(item.qty) || 1));
+          const price =
+            item.price === undefined || item.price === null || item.price === ''
+              ? unitPrice(product, qty)
+              : Math.max(0, Math.round(Number(item.price) || 0));
           if (!name) return null;
           return {
             id: product ? product.id : String(item.id || `custom-${Math.random().toString(36).slice(2, 7)}`),
@@ -389,6 +476,18 @@ export function saveAdminOrder(code, patch = {}) {
   order.phoneKey = normalizePhone(order.phone);
   if (!order.name || !order.phone) throw new ApiError(400, 'نام و شماره تماس الزامی است.');
 
+  /* موجودی: سفارش دستی جدید کم می‌کند و ویرایش فقط تفاوت اقلام را اعمال می‌کند */
+  const newCounts = stockCounts(items);
+  if (!row) {
+    applyStock(newCounts, -1);
+    order.stockApplied = true;
+  } else if (base.stockApplied) {
+    const oldCounts = stockCounts(base.items);
+    for (const id of new Set([...oldCounts.keys(), ...newCounts.keys()])) {
+      changeStock(id, (oldCounts.get(id) || 0) - (newCounts.get(id) || 0));
+    }
+  }
+
   db.prepare('INSERT OR REPLACE INTO orders (code, at, status, data) VALUES (?, ?, ?, ?)').run(
     order.code,
     order.at,
@@ -399,6 +498,8 @@ export function saveAdminOrder(code, patch = {}) {
 }
 
 export function removeOrder(code) {
+  const row = db.prepare('SELECT data FROM orders WHERE code = ?').get(code);
+  if (row) restoreOrderStock(JSON.parse(row.data));
   return db.prepare('DELETE FROM orders WHERE code = ?').run(code).changes > 0;
 }
 
@@ -751,6 +852,46 @@ export function backup() {
     customers: listCustomers(),
     uploads: readUploads(),
   };
+}
+
+/* ---------------- پشتیبان خودکار روزانه ---------------- */
+
+export const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+const BACKUP_NAME = /^arca-\d{4}-\d{2}-\d{2}\.json$/;
+
+/* یک نسخهٔ کامل از فروشگاه می‌سازد و فقط ۷ نسخهٔ آخر را نگه می‌دارد */
+export function writeAutoBackup() {
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  const name = `arca-${new Date().toISOString().slice(0, 10)}.json`;
+  fs.writeFileSync(path.join(BACKUP_DIR, name), JSON.stringify(backup()));
+  const files = fs.readdirSync(BACKUP_DIR).filter((file) => BACKUP_NAME.test(file)).sort();
+  for (const file of files.slice(0, Math.max(0, files.length - 7))) fs.unlinkSync(path.join(BACKUP_DIR, file));
+  metaSet('last_backup', new Date().toISOString());
+  return { name, size: fs.statSync(path.join(BACKUP_DIR, name)).size };
+}
+
+export function listAutoBackups() {
+  if (!fs.existsSync(BACKUP_DIR)) return [];
+  return fs
+    .readdirSync(BACKUP_DIR)
+    .filter((file) => BACKUP_NAME.test(file))
+    .sort()
+    .reverse()
+    .map((name) => {
+      const stat = fs.statSync(path.join(BACKUP_DIR, name));
+      return { name, size: stat.size, at: stat.mtime.toISOString() };
+    });
+}
+
+export function readAutoBackup(name) {
+  const safe = path.basename(String(name || ''));
+  if (!BACKUP_NAME.test(safe)) return null;
+  const full = path.join(BACKUP_DIR, safe);
+  return fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null;
+}
+
+export function lastBackupAt() {
+  return metaGet('last_backup');
 }
 
 /* بازگرداندن یک نسخهٔ پشتیبان روی همین سرور (مثلاً نسخهٔ منتشرشده) */

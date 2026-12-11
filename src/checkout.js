@@ -1,7 +1,7 @@
 import './styles.css';
 import './shop.css';
 import './shop-pages.css';
-import { state, loadShop, money, faNum, customerMe } from './store.js';
+import { state, loadShop, money, faNum, customerMe, unitPrice, wholesaleApplies } from './store.js';
 import { getCustomerToken } from './api.js';
 import { getCart, cartRows, cartTotal, clearCart, renderCart } from './cart.js';
 import { mountShell, bindNewsletter, toast, digits, $ } from './ui.js';
@@ -28,9 +28,11 @@ function renderSummary() {
         <img src="${thumbUrl(row.product)}" alt="${row.product.name}" />
         <div>
           <b>${row.product.name}</b>
-          <small>${faNum(row.qty)} ${row.product.unit || 'عدد'}${row.color ? ' • رنگ انتخابی' : ''}</small>
+          <small>${faNum(row.qty)} ${row.product.unit || 'عدد'}${row.color ? ' • رنگ انتخابی' : ''}${
+            wholesaleApplies(row.product, row.qty) ? ' • قیمت عمده' : ''
+          }</small>
         </div>
-        <span>${row.product.inquiry ? 'استعلامی' : money(row.product.price * row.qty)}</span>
+        <span>${row.product.inquiry ? 'استعلامی' : money(unitPrice(row.product, row.qty) * row.qty)}</span>
       </div>`
     )
     .join('');

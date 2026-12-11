@@ -15,6 +15,8 @@ import {
 import { addToCart } from './cart.js';
 import { mountShell, applyBrand, bindNewsletter, toast, $, $$ } from './ui.js';
 import { thumbUrl } from './thumbs.js';
+import { mountCompare, isCompared } from './compare.js';
+import { applySiteSeo } from './seo.js';
 
 const shop = state();
 
@@ -55,10 +57,12 @@ function applySettings() {
       { k: 'گارانتی', v: '۱۲ تا ۲۴ ماه' },
     ]
       .map((row) => `<div class="kv"><span>${row.k}</span><b>${row.v}</b></div>`)
-      .join('') + `<div class="about-note">هر قطعه، مدل سه‌بعدی اختصاصی خودش را دارد که در همین صفحه ساخته می‌شود.</div>`;
+      .join('') +
+    `<div class="about-note">هر قطعه عکس واقعی و مدل سه‌بعدی خودش را دارد؛ مدل را در صفحهٔ قطعه بچرخانید.</div>`;
 
   applyBrand();
   document.title = `${settings.brand} | ${settings.brandSub}`;
+  applySiteSeo(settings);
 }
 
 /* ---------------- hero 3D ---------------- */
@@ -230,6 +234,7 @@ function cardHTML(product) {
 
   return `
     <article class="card">
+      <button type="button" class="cmp-btn${isCompared(product.id) ? ' on' : ''}" data-compare="${product.id}" title="افزودن به مقایسه" aria-label="افزودن ${product.name} به مقایسه">⇄</button>
       <a class="card-media" href="/product.html?id=${encodeURIComponent(product.id)}" aria-label="صفحهٔ ${product.name}">
         <img src="${thumbUrl(product)}" alt="${product.name}" loading="lazy" class="loaded" />
         <span class="badge">${categoryName(product.category)}</span>
@@ -370,6 +375,7 @@ async function boot() {
     return;
   }
   mountShell();
+  mountCompare();
   applySettings();
   initHero();
   initFilters();

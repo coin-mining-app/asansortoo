@@ -53,6 +53,10 @@ import {
   backup,
   restoreBackup,
   resetStore,
+  writeAutoBackup,
+  listAutoBackups,
+  readAutoBackup,
+  lastBackupAt,
 } from './db.js';
 import { notifyOrder, notifyOrderStatus, smsStatus, smsLogs, sendSms, smsSettings } from './sms.js';
 
@@ -168,6 +172,8 @@ const publicProduct = (product) => ({
   inquiry: Boolean(product.inquiry),
   image: product.image || null,
   images: product.images || [],
+  wholesalePrice: product.wholesalePrice || 0,
+  wholesaleMin: product.wholesaleMin || 0,
   desc: product.desc || '',
   features: product.features || [],
   specs: product.specs || [],
@@ -505,6 +511,22 @@ async function handleApi(req, res, url) {
 
     if (route === 'GET /api/admin/backup') return send(res, 200, backup());
 
+    if (route === 'GET /api/admin/backups') {
+      return send(res, 200, { backups: listAutoBackups(), lastAt: lastBackupAt() });
+    }
+
+    if (route === 'POST /api/admin/backups') {
+      const result = writeAutoBackup();
+      return send(res, 201, { ok: true, backup: result, backups: listAutoBackups(), lastAt: lastBackupAt() });
+    }
+
+    const backupMatch = pathname.match(/^\/api\/admin\/backups\/([^/]+)$/);
+    if (backupMatch && method === 'GET') {
+      const body = readAutoBackup(decodeURIComponent(backupMatch[1]));
+      if (!body) throw new ApiError(404, 'نسخهٔ پشتیبان پیدا نشد.');
+      return send(res, 200, body, { 'Content-Disposition': `attachment; filename="${decodeURIComponent(backupMatch[1])}"` });
+    }
+
     if (route === 'POST /api/admin/restore') {
       const body = await readBody(req, MAX_RESTORE_BODY);
       return send(res, 200, restoreBackup(body));
@@ -563,7 +585,13 @@ function serveStatic(req, res, pathname) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   try {
-    if (url.pathname.startsWith('/api/')) {
+    if (url.pathname === '/sitemap.xml') {
+      res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', ...SECURITY_HEADERS });
+      res.end(sitemapXml());
+    } else if (url.pathname === '/robots.txt') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
+      res.end(robotsTxt());
+    } else if (url.pathname.startsWith('/api/')) {
       await handleApi(req, res, url);
     } else {
       serveStatic(req, res, url.pathname);
@@ -575,9 +603,45 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+/* ---------------- پشتیبان خودکار روزانه ---------------- */
+
+function runDailyBackup() {
+  try {
+    const last = lastBackupAt();
+    const today = new Date().toISOString().slice(0, 10);
+    if (last && last.slice(0, 10) === today) return;
+    const result = writeAutoBackup();
+    console.log(`[backup] نسخهٔ روزانه ساخته شد: ${result.name}`);
+  } catch (error) {
+    console.error('[backup]', error?.message || error);
+  }
+}
+
+/* ---------------- نقشهٔ سایت و robots ---------------- */
+
+const SITE_URL = String(process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'https://asansortoo.onrender.com').replace(/\/$/, '');
+
+function sitemapXml() {
+  const pages = ['/', '/index.html#catalog', '/about.html', '/contact.html', '/track.html', '/account.html'];
+  const products = getProducts().filter((product) => product.id);
+  const urls = [
+    ...pages.map((page) => ({ loc: `${SITE_URL}${page}`, priority: page === '/' ? '1.0' : '0.6' })),
+    ...products.map((product) => ({ loc: `${SITE_URL}/product.html?id=${encodeURIComponent(product.id)}`, priority: '0.8' })),
+  ];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map((url) => `  <url><loc>${url.loc}</loc><priority>${url.priority}</priority></url>`)
+    .join('\n')}\n</urlset>\n`;
+}
+
+function robotsTxt() {
+  return `User-agent: *\nDisallow: /admin.html\nDisallow: /api/\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`;
+}
+
 server.listen(PORT, HOST, () => {
   const count = getProducts().length;
   console.log(`[arca] API آماده است: http://${HOST}:${PORT}  (${count} قطعه)`);
+  setTimeout(runDailyBackup, 8000);
+  setInterval(runDailyBackup, 6 * 60 * 60 * 1000).unref();
 });
 
 const shutdown = () => {

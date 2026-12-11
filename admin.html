@@ -339,7 +339,13 @@
                   <span class="fine">با تغییر رمز، از همهٔ دستگاه‌ها خارج می‌شوید و باید دوباره وارد شوید.</span>
                 </div>
               </div>
+              <div class="panel-head" style="margin-top: 14px">
+                <h3>پشتیبان خودکار روزانه</h3>
+                <span class="fine" id="backup-state">هر روز خودکار یک نسخه ساخته می‌شود.</span>
+              </div>
+              <div class="list-rows" id="backup-list"></div>
               <div class="quick-actions">
+                <button class="quick-action" type="button" id="backup-now"><span>↻</span> ساخت نسخهٔ پشتیبان الان</button>
                 <button class="quick-action" type="button" id="export-data"><span>⤓</span> دریافت نسخه پشتیبان (JSON)</button>
                 <button class="quick-action" type="button" id="import-data"><span>⤒</span> بازیابی از فایل پشتیبان (انتقال به سرور جدید)</button>
                 <input type="file" id="import-file" accept="application/json,.json" hidden />
@@ -372,7 +378,7 @@
           <input id="login-pass" type="password" required placeholder="رمز را وارد کنید" />
         </div>
         <button class="btn gold full" type="submit">ورود</button>
-        <p class="fine" id="login-hint">رمز پیش‌فرض: arca1234 — بعد از ورود از تنظیمات تغییرش دهید.</p>
+        <p class="fine" id="login-hint">رمز ورود را از مدیر فروشگاه بگیرید.</p>
         <a class="link-btn" href="/index.html">بازگشت به فروشگاه</a>
       </form>
     </div>
@@ -396,6 +402,11 @@
             <div class="field-row">
               <div class="field"><label for="p-category">دسته‌بندی</label><select id="p-category"></select></div>
               <div class="field"><label for="p-price">قیمت (تومان)</label><input id="p-price" type="number" min="0" step="1000" required /></div>
+            </div>
+
+            <div class="field-row">
+              <div class="field"><label for="p-wholesale">قیمت عمده (تومان)</label><input id="p-wholesale" type="number" min="0" step="1000" placeholder="خالی = بدون قیمت عمده" /></div>
+              <div class="field"><label for="p-wholesale-min">حداقل تعداد برای قیمت عمده</label><input id="p-wholesale-min" type="number" min="2" step="1" placeholder="مثلاً ۱۰" /></div>
             </div>
 
             <label class="param-toggle">
@@ -526,12 +537,15 @@
 
           <div class="editor-actions">
             <button class="btn gold" type="submit">ذخیره سفارش</button>
+            <button class="btn ghost" type="button" id="o-print">چاپ فاکتور</button>
             <button class="btn ghost" type="button" data-order-close>انصراف</button>
             <button class="btn ghost danger" type="button" id="o-delete" hidden>حذف سفارش</button>
           </div>
         </form>
       </div>
     </div>
+
+    <section class="print-area" id="print-area" aria-hidden="true"></section>
 
     <div class="toasts" id="toasts"></div>
     <script type="module" src="/src/admin.js"></script>

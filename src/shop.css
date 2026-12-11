@@ -192,3 +192,83 @@
   .price-line b { font-size: 16px; }
   .sort-select { width: 100%; }
 }
+
+/* قیمت عمده */
+.wholesale-note { display: block; margin-top: 6px; color: var(--gold); font-size: 12.5px; }
+.wholesale-note[hidden] { display: none; }
+
+/* دکمهٔ مقایسه روی کارت */
+.card { position: relative; }
+.cmp-btn {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(8, 12, 17, 0.76);
+  color: #cfd8e3;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+.cmp-btn.on { border-color: rgba(220, 181, 109, 0.8); color: var(--gold); background: rgba(220, 181, 109, 0.14); }
+
+/* نوار و جدول مقایسه */
+.cmp-bar {
+  position: fixed;
+  inset-inline-end: 18px;
+  bottom: 18px;
+  z-index: 60;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  max-width: min(680px, calc(100% - 36px));
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(220, 181, 109, 0.3);
+  background: rgba(10, 14, 20, 0.95);
+  box-shadow: 0 24px 50px -24px #000;
+}
+.cmp-bar[hidden] { display: none; }
+.cmp-bar-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cmp-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.cmp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #dfe6ee;
+  background: #111820;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 8px 3px 4px;
+}
+.cmp-chip img { width: 22px; height: 22px; object-fit: cover; border-radius: 50%; background: #0b1017; }
+.cmp-chip button { border: 0; background: none; color: #9aa6b4; cursor: pointer; font-size: 13px; }
+.cmp-bar-actions { display: flex; gap: 8px; align-items: center; flex: 0 0 auto; }
+.cmp-panel { width: min(980px, 96vw); }
+.cmp-table { overflow: auto; max-height: 68vh; border: 1px solid var(--line); border-radius: 14px; }
+.cmp-grid { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cmp-grid th, .cmp-grid td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.cmp-grid thead th { background: #0d131b; position: sticky; top: 0; z-index: 1; min-width: 180px; }
+.cmp-grid thead th img { width: 100%; height: 92px; object-fit: cover; border-radius: 10px; background: #0b1017; display: block; margin-bottom: 6px; }
+.cmp-grid thead th a { display: block; font-weight: 600; line-height: 1.6; color: #eef3f9; }
+.cmp-remove {
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  background: none;
+  color: #9aa6b4;
+  border-radius: 8px;
+  font-size: 11px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.cmp-grid tbody th { color: var(--muted); font-weight: 400; width: 140px; white-space: nowrap; }
+@media (max-width: 720px) {
+  .cmp-bar { inset-inline: 8px; bottom: 132px; padding: 8px 10px; }
+  .cmp-chips { display: none; }
+}

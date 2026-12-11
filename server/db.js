@@ -45,6 +45,17 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS subscribers (email TEXT PRIMARY KEY, at TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, at TEXT NOT NULL, expires INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS customers (
+    id TEXT PRIMARY KEY,
+    at TEXT NOT NULL,
+    data TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS customer_sessions (
+    token TEXT PRIMARY KEY,
+    customer_id TEXT NOT NULL,
+    at TEXT NOT NULL,
+    expires INTEGER NOT NULL
+  );
 `);
 
 /* ---------------- helpers ---------------- */
@@ -241,7 +252,7 @@ export function saveSettings(settings) {
 
 const normalizePhone = (phone) => toLatinDigits(phone).replace(/[^\d+]/g, '').replace(/^\+98/, '0');
 
-export function createOrder({ name, phone, city, address, postal, note, shipping, items }) {
+export function createOrder({ name, phone, city, address, postal, note, shipping, items, customerId }) {
   const products = new Map(getProducts().map((p) => [p.id, p]));
   const cleanItems = [];
   for (const item of Array.isArray(items) ? items : []) {
@@ -276,6 +287,7 @@ export function createOrder({ name, phone, city, address, postal, note, shipping
     shipping: String(shipping || 'pist').slice(0, 20),
     items: cleanItems,
     total,
+    customerId: customerId ? String(customerId) : null,
   };
   if (!order.name || !order.phone) throw new ApiError(400, 'نام و شماره تماس الزامی است.');
   db.prepare('INSERT INTO orders (code, at, status, data) VALUES (?, ?, ?, ?)').run(
@@ -441,6 +453,188 @@ export function removeSubscriber(email) {
   return db.prepare('DELETE FROM subscribers WHERE email = ?').run(email).changes > 0;
 }
 
+/* ---------------- customer accounts ---------------- */
+
+const customerId = (phone) => normalizePhone(phone).replace(/\D/g, '');
+
+const validPhone = (key) => /^\d{8,15}$/.test(key);
+
+function customerFromRow(row) {
+  if (!row) return null;
+  let data = {};
+  try {
+    data = JSON.parse(row.data);
+  } catch {
+    data = {};
+  }
+  return { id: row.id, at: row.at, ...data };
+}
+
+function saveCustomer(customer) {
+  const record = { ...customer, at: customer.at || new Date().toISOString() };
+  db.prepare('INSERT OR REPLACE INTO customers (id, at, data) VALUES (?, ?, ?)').run(record.id, record.at, JSON.stringify(record));
+  return record;
+}
+
+/* خروجی عمومی حساب؛ رمز هرگز به مرورگر نمی‌رود */
+export function publicCustomer(customer) {
+  if (!customer) return null;
+  const { passwordHash, ...safe } = customer;
+  return { ...safe, hasPassword: Boolean(passwordHash) };
+}
+
+export function getCustomer(id) {
+  const key = String(id || '').replace(/\D/g, '');
+  if (!key) return null;
+  return customerFromRow(db.prepare('SELECT id, data, at FROM customers WHERE id = ?').get(key));
+}
+
+export function listCustomers() {
+  return db
+    .prepare('SELECT id, data, at FROM customers ORDER BY at DESC')
+    .all()
+    .map(customerFromRow);
+}
+
+const cleanName = (value) => String(value || '').trim().slice(0, 80);
+const cleanText = (value, max) => String(value || '').trim().slice(0, max);
+
+function passwordError(password) {
+  const text = String(password || '');
+  if (text.length < 6) return 'رمز باید حداقل ۶ کاراکتر باشد.';
+  if (text.length > 100) return 'رمز طولانی‌تر از ۱۰۰ کاراکتر است.';
+  return null;
+}
+
+export function registerCustomer({ name, phone, password, email, city, address, postal }) {
+  const id = customerId(phone);
+  if (!validPhone(id)) throw new ApiError(400, 'شماره موبایل معتبر وارد کنید.');
+  const error = passwordError(password);
+  if (error) throw new ApiError(400, error);
+  if (!cleanName(name)) throw new ApiError(400, 'نام و نام خانوادگی را وارد کنید.');
+  if (getCustomer(id)) throw new ApiError(409, 'با این شماره قبلاً حساب ساخته شده است. وارد شوید.');
+
+  const customer = saveCustomer({
+    id,
+    at: new Date().toISOString(),
+    name: cleanName(name),
+    phone: String(phone || '').trim().slice(0, 20),
+    email: cleanText(email, 120),
+    city: cleanText(city, 60),
+    address: cleanText(address, 300),
+    postal: cleanText(postal, 20),
+    blocked: false,
+    passwordHash: hashPassword(password),
+  });
+  return customer;
+}
+
+export function loginCustomer(phone, password) {
+  const customer = getCustomer(customerId(phone));
+  if (!customer || !verifyPassword(password, customer.passwordHash)) return null;
+  if (customer.blocked) throw new ApiError(403, 'حساب شما غیرفعال شده است؛ با پشتیبانی تماس بگیرید.');
+  return customer;
+}
+
+export function createCustomerSession(id) {
+  const token = crypto.randomBytes(24).toString('hex');
+  const expires = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  db.prepare('INSERT INTO customer_sessions (token, customer_id, at, expires) VALUES (?, ?, ?, ?)').run(
+    token,
+    String(id),
+    new Date().toISOString(),
+    expires
+  );
+  return token;
+}
+
+export function customerFromToken(token) {
+  if (!token) return null;
+  const row = db.prepare('SELECT customer_id, expires FROM customer_sessions WHERE token = ?').get(token);
+  if (!row) return null;
+  if (row.expires < Date.now()) {
+    db.prepare('DELETE FROM customer_sessions WHERE token = ?').run(token);
+    return null;
+  }
+  const customer = getCustomer(row.customer_id);
+  if (!customer || customer.blocked) return null;
+  return customer;
+}
+
+export function destroyCustomerSession(token) {
+  if (token) db.prepare('DELETE FROM customer_sessions WHERE token = ?').run(token);
+}
+
+export function destroyCustomerSessions(id) {
+  db.prepare('DELETE FROM customer_sessions WHERE customer_id = ?').run(String(id));
+}
+
+/* مشتری خودش نام، ایمیل، شهر و نشانی را عوض می‌کند */
+export function updateCustomerProfile(id, patch = {}) {
+  const customer = getCustomer(id);
+  if (!customer) return null;
+  const next = {
+    ...customer,
+    name: patch.name === undefined ? customer.name : cleanName(patch.name) || customer.name,
+    email: patch.email === undefined ? customer.email || '' : cleanText(patch.email, 120),
+    city: patch.city === undefined ? customer.city || '' : cleanText(patch.city, 60),
+    address: patch.address === undefined ? customer.address || '' : cleanText(patch.address, 300),
+    postal: patch.postal === undefined ? customer.postal || '' : cleanText(patch.postal, 20),
+    phone: patch.phone === undefined ? customer.phone : cleanText(patch.phone, 20),
+  };
+  return saveCustomer(next);
+}
+
+export function changeCustomerPassword(id, currentPassword, password) {
+  const customer = getCustomer(id);
+  if (!customer) throw new ApiError(404, 'حساب پیدا نشد.');
+  if (!verifyPassword(currentPassword, customer.passwordHash)) throw new ApiError(400, 'رمز فعلی درست نیست.');
+  const error = passwordError(password);
+  if (error) throw new ApiError(400, error);
+  const next = saveCustomer({ ...customer, passwordHash: hashPassword(password) });
+  db.prepare('DELETE FROM customer_sessions WHERE customer_id = ?').run(String(id));
+  return next;
+}
+
+/* ویرایش حساب از پنل ادمین: نام، شماره، نشانی، مسدودکردن و رمز تازه */
+export function saveAdminCustomer(id, patch = {}) {
+  const customer = getCustomer(String(id || '').replace(/\D/g, ''));
+  if (!customer) return null;
+
+  const next = {
+    ...customer,
+    name: patch.name === undefined ? customer.name : cleanName(patch.name) || customer.name,
+    phone: patch.phone === undefined ? customer.phone : cleanText(patch.phone, 20),
+    email: patch.email === undefined ? customer.email || '' : cleanText(patch.email, 120),
+    city: patch.city === undefined ? customer.city || '' : cleanText(patch.city, 60),
+    address: patch.address === undefined ? customer.address || '' : cleanText(patch.address, 300),
+    postal: patch.postal === undefined ? customer.postal || '' : cleanText(patch.postal, 20),
+    blocked: patch.blocked === undefined ? Boolean(customer.blocked) : Boolean(patch.blocked),
+  };
+
+  if (patch.password) {
+    const error = passwordError(patch.password);
+    if (error) throw new ApiError(400, error);
+    next.passwordHash = hashPassword(patch.password);
+    destroyCustomerSessions(customer.id);
+  }
+  if (next.blocked && !customer.blocked) destroyCustomerSessions(customer.id);
+
+  return saveCustomer(next);
+}
+
+export function deleteCustomer(id) {
+  const key = String(id || '').replace(/\D/g, '');
+  destroyCustomerSessions(key);
+  return db.prepare('DELETE FROM customers WHERE id = ?').run(key).changes > 0;
+}
+
+/* سفارش‌های یک حساب: با شناسهٔ حساب یا شمارهٔ تماس */
+export function customerOrders(id) {
+  const key = String(id || '').replace(/\D/g, '');
+  return listOrders().filter((order) => order.customerId === key || (!order.customerId && order.phoneKey === key));
+}
+
 /* ---------------- sessions ---------------- */
 
 export function createSession() {
@@ -511,6 +705,7 @@ export function backup() {
     orders: listOrders(),
     messages: listMessages(),
     subscribers: listSubscribers(),
+    customers: listCustomers(),
     uploads: readUploads(),
   };
 }
@@ -551,6 +746,27 @@ export function restoreBackup(payload) {
     if (email) insertSubscriber.run(email, subscriber.at || new Date().toISOString());
   }
 
+  /* حساب‌های مشتری فقط وقتی در فایل پشتیبان باشند بازگردانده می‌شوند */
+  const customers = Array.isArray(data.customers) ? data.customers : null;
+  if (customers) {
+    db.exec('DELETE FROM customers; DELETE FROM customer_sessions;');
+    for (const customer of customers) {
+      if (!customer || !customer.id) continue;
+      saveCustomer({
+        id: String(customer.id).replace(/\D/g, ''),
+        at: customer.at || new Date().toISOString(),
+        name: cleanName(customer.name) || 'مشتری',
+        phone: cleanText(customer.phone, 20),
+        email: cleanText(customer.email, 120),
+        city: cleanText(customer.city, 60),
+        address: cleanText(customer.address, 300),
+        postal: cleanText(customer.postal, 20),
+        blocked: Boolean(customer.blocked),
+        passwordHash: typeof customer.passwordHash === 'string' ? customer.passwordHash : '',
+      });
+    }
+  }
+
   let uploadCount = 0;
   const uploads = data.uploads && typeof data.uploads === 'object' ? data.uploads : {};
   for (const [name, dataUrl] of Object.entries(uploads)) {
@@ -571,6 +787,7 @@ export function restoreBackup(payload) {
     orders: orders.length,
     messages: messages.length,
     subscribers: subscribers.length,
+    customers: customers ? customers.length : 0,
     uploads: uploadCount,
   };
 }

@@ -19,6 +19,8 @@ import {
   adminSetMessageHandled,
   adminDeleteMessage,
   adminDeleteSubscriber,
+  adminSaveCustomer,
+  adminDeleteCustomer,
   adminBackup,
   adminRestore,
   adminReset,
@@ -38,7 +40,7 @@ import { toast, $, $$, faDate, faDateTime, digits, phoneHref, whatsappHref, esca
 import { thumbUrl } from './thumbs.js';
 
 const shop = state();
-let data = { products: [], categories: [], settings: {}, orders: [], messages: [], subscribers: [] };
+let data = { products: [], categories: [], settings: {}, orders: [], messages: [], subscribers: [], customers: [] };
 
 /* ================= helpers ================= */
 
@@ -66,7 +68,7 @@ const TITLES = {
   dashboard: ['داشبورد', 'نمای کلی فروشگاه'],
   products: ['محصولات', 'افزودن، ویرایش و حذف قطعات'],
   orders: ['سفارش‌ها', 'ویرایش سفارش‌ها، اقلام و وضعیت ارسال'],
-  customers: ['مشتریان', 'هر کس سفارشی ثبت کرده باشد'],
+  customers: ['مشتریان', 'حساب‌های کاربری، خریداران و ویرایش اطلاعات'],
   messages: ['درخواست‌ها', 'استعلام قیمت، مشاوره و خبرنامه'],
   categories: ['دسته‌بندی‌ها', 'گروه‌بندی قطعات فروشگاه'],
   settings: ['تنظیمات سایت', 'متن‌ها، تماس، شرایط فروش و پشتیبان‌گیری'],
@@ -433,10 +435,11 @@ $('#orders-list').addEventListener('click', (event) => {
 
 const customerFilter = { q: '' };
 
-function customerList() {
+/* آمار هر شماره از سفارش‌ها؛ کلید هر سفارش شناسهٔ حساب یا شمارهٔ تماس است */
+function customerStats() {
   const map = new Map();
   for (const order of data.orders) {
-    const key = order.phoneKey || order.phone || order.code;
+    const key = order.customerId || order.phoneKey || order.phone || order.code;
     const entry = map.get(key) || {
       key,
       name: order.name,
@@ -458,25 +461,69 @@ function customerList() {
     }
     map.set(key, entry);
   }
-  return [...map.values()].sort((a, b) => new Date(b.last) - new Date(a.last));
+  return map;
+}
+
+/* حساب‌های ثبت‌نام‌شده + خریداران مهمان که فقط سفارش دارند */
+function customerRows() {
+  const stats = customerStats();
+  const accounts = (data.customers || []).map((account) => {
+    const stat = stats.get(account.id) || null;
+    return {
+      id: account.id,
+      account,
+      name: account.name,
+      phone: account.phone || account.id,
+      city: account.city || '',
+      blocked: Boolean(account.blocked),
+      count: stat?.count || 0,
+      total: stat?.total || 0,
+      last: stat?.last || account.at,
+    };
+  });
+  const accountKeys = new Set(accounts.map((account) => account.id));
+  const guests = [...stats.values()]
+    .filter((stat) => !accountKeys.has(stat.key))
+    .map((stat) => ({ id: stat.key, account: null, ...stat, blocked: false }));
+  return { accounts, guests, all: [...accounts, ...guests] };
 }
 
 function renderCustomers() {
   const query = customerFilter.q.trim().toLowerCase();
-  const items = customerList().filter((customer) =>
-    !query || `${customer.name} ${customer.phone} ${customer.city}`.toLowerCase().includes(query)
+  const { accounts, guests, all } = customerRows();
+  const items = all.filter(
+    (customer) => !query || `${customer.name} ${customer.phone} ${customer.city}`.toLowerCase().includes(query)
   );
 
-  $('#nav-customers-count').textContent = faNum(customerList().length);
+  $('#nav-customers-count').textContent = faNum(all.length);
+  $('#customers-summary').textContent = `${faNum(accounts.length)} حساب ساخته‌شده • ${faNum(guests.length)} خریدار مهمان`;
+
   $('#customers-list').innerHTML = items.length
     ? items
-        .map(
-          (customer) => `
+        .map((customer) =>
+          customer.account
+            ? `
+      <div class="row-item">
+        <div class="row-main">
+          <b>${escapeHtml(customer.name)} • <a href="${phoneHref(customer.phone)}">${escapeHtml(customer.phone)}</a></b>
+          <small>${customer.city ? `${escapeHtml(customer.city)} • ` : ''}${customer.account.email ? `${escapeHtml(customer.account.email)} • ` : ''}${faNum(customer.count)} سفارش • آخرین خرید ${faDate(customer.last)}</small>
+        </div>
+        <span class="pill ${customer.blocked ? 'red' : 'green'}">${customer.blocked ? 'غیرفعال' : 'حساب ساخته'}</span>
+        <span class="row-price">${money(customer.total)}</span>
+        <div class="row-actions">
+          <button class="icon-btn" data-cust-edit="${escapeHtml(customer.id)}" title="ویرایش حساب">✎</button>
+          <a class="icon-btn" href="${whatsappHref(customer.phone)}" target="_blank" rel="noopener" title="واتساپ">◉</a>
+          <button class="btn ghost small" data-cust-orders="${escapeHtml(customer.phone)}">سفارش‌ها</button>
+          <button class="icon-btn danger" data-cust-del="${escapeHtml(customer.id)}" title="حذف حساب">🗑</button>
+        </div>
+      </div>`
+            : `
       <div class="row-item">
         <div class="row-main">
           <b>${escapeHtml(customer.name)} • <a href="${phoneHref(customer.phone)}">${escapeHtml(customer.phone)}</a></b>
           <small>${customer.city ? `${escapeHtml(customer.city)} • ` : ''}${faNum(customer.count)} سفارش • آخرین خرید ${faDate(customer.last)}</small>
         </div>
+        <span class="pill">بدون حساب</span>
         <span class="row-price">${money(customer.total)}</span>
         <div class="row-actions">
           <a class="icon-btn" href="${whatsappHref(customer.phone)}" target="_blank" rel="noopener" title="واتساپ">◉</a>
@@ -495,13 +542,88 @@ $('#customer-search').addEventListener('input', (event) => {
 
 $('#customers-list').addEventListener('click', (event) => {
   const go = event.target.closest('[data-cust-orders]');
-  if (!go) return;
-  orderFilter.q = go.dataset.custOrders;
-  orderFilter.status = 'all';
-  $('#order-search').value = orderFilter.q;
-  $('#order-filter').value = 'all';
-  switchTab('orders');
-  renderOrders();
+  if (go) {
+    orderFilter.q = go.dataset.custOrders;
+    orderFilter.status = 'all';
+    $('#order-search').value = orderFilter.q;
+    $('#order-filter').value = 'all';
+    switchTab('orders');
+    renderOrders();
+    return;
+  }
+  const edit = event.target.closest('[data-cust-edit]');
+  if (edit) {
+    openCustomerEditor(edit.dataset.custEdit);
+    return;
+  }
+  const del = event.target.closest('[data-cust-del]');
+  if (!del) return;
+  if (!confirm('حساب این مشتری حذف شود؟ سفارش‌های او در پنل می‌مانند.')) return;
+  guarded(async () => {
+    await adminDeleteCustomer(del.dataset.custDel);
+    data.customers = (data.customers || []).filter((customer) => customer.id !== del.dataset.custDel);
+    renderCustomers();
+    renderDashboard();
+    toast('حساب مشتری حذف شد');
+  });
+});
+
+/* ---------------- customer editor ---------------- */
+
+const customerModal = $('#customer-editor');
+let editingCustomerId = null;
+
+function openCustomerEditor(id) {
+  const account = (data.customers || []).find((customer) => customer.id === id);
+  if (!account) return;
+  editingCustomerId = id;
+  $('#cu-title').textContent = account.name || 'ویرایش حساب';
+  $('#cu-sub').textContent = `ساخت حساب: ${faDate(account.at)} • ${faNum(account.id)}`;
+  $('#cu-name').value = account.name || '';
+  $('#cu-phone').value = account.phone || '';
+  $('#cu-email').value = account.email || '';
+  $('#cu-city').value = account.city || '';
+  $('#cu-postal').value = account.postal || '';
+  $('#cu-address').value = account.address || '';
+  $('#cu-blocked').checked = Boolean(account.blocked);
+  $('#cu-password').value = '';
+  customerModal.classList.add('open');
+  customerModal.setAttribute('aria-hidden', 'false');
+}
+
+function closeCustomerEditor() {
+  customerModal.classList.remove('open');
+  customerModal.setAttribute('aria-hidden', 'true');
+}
+
+$$('[data-cust-close]').forEach((element) => element.addEventListener('click', closeCustomerEditor));
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && customerModal.classList.contains('open')) closeCustomerEditor();
+});
+
+$('#customer-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!editingCustomerId) return;
+  const payload = {
+    name: $('#cu-name').value.trim(),
+    phone: $('#cu-phone').value.trim(),
+    email: $('#cu-email').value.trim(),
+    city: $('#cu-city').value.trim(),
+    postal: $('#cu-postal').value.trim(),
+    address: $('#cu-address').value.trim(),
+    blocked: $('#cu-blocked').checked,
+  };
+  const password = $('#cu-password').value.trim();
+  if (password) payload.password = password;
+
+  guarded(async () => {
+    const saved = await adminSaveCustomer(editingCustomerId, payload);
+    data.customers = (data.customers || []).map((customer) => (customer.id === saved.id ? saved : customer));
+    closeCustomerEditor();
+    renderCustomers();
+    toast(password ? 'حساب و رمز مشتری ذخیره شد' : 'حساب مشتری ذخیره شد');
+  });
 });
 
 /* ================= order editor ================= */

@@ -1,7 +1,8 @@
 import './styles.css';
 import './shop.css';
 import './shop-pages.css';
-import { state, loadShop, money, faNum } from './store.js';
+import { state, loadShop, money, faNum, customerMe } from './store.js';
+import { getCustomerToken } from './api.js';
 import { getCart, cartRows, cartTotal, clearCart, renderCart } from './cart.js';
 import { mountShell, bindNewsletter, toast, digits, $ } from './ui.js';
 import { thumbUrl } from './thumbs.js';
@@ -43,17 +44,27 @@ function renderSummary() {
   if (warn) warn.hidden = !rows.some((row) => row.product.inquiry);
 }
 
-function restoreCustomer() {
+/* اطلاعات قبلی خرید و حساب کاربری، فیلدها را پر می‌کند */
+async function restoreCustomer() {
+  let saved = {};
   try {
-    const saved = JSON.parse(localStorage.getItem(CUSTOMER_KEY) || '{}');
-    if (saved.name) $('#c-name').value = saved.name;
-    if (saved.phone) $('#c-phone').value = saved.phone;
-    if (saved.city) $('#c-city').value = saved.city;
-    if (saved.address) $('#c-address').value = saved.address;
-    if (saved.postal) $('#c-postal').value = saved.postal;
+    saved = JSON.parse(localStorage.getItem(CUSTOMER_KEY) || '{}');
   } catch {
-    /* ignore */
+    saved = {};
   }
+  if (getCustomerToken()) {
+    try {
+      const account = await customerMe();
+      if (account) saved = { ...saved, ...account };
+    } catch {
+      /* بدون حساب هم خرید ممکن است */
+    }
+  }
+  if (saved.name) $('#c-name').value = saved.name;
+  if (saved.phone) $('#c-phone').value = saved.phone;
+  if (saved.city) $('#c-city').value = saved.city;
+  if (saved.address) $('#c-address').value = saved.address;
+  if (saved.postal) $('#c-postal').value = saved.postal;
 }
 
 $('#checkout-form').addEventListener('submit', async (event) => {
@@ -90,9 +101,12 @@ $('#checkout-form').addEventListener('submit', async (event) => {
   button.textContent = 'در حال ثبت…';
 
   try {
+    const headers = { 'Content-Type': 'application/json' };
+    const customerToken = getCustomerToken();
+    if (customerToken) headers.Authorization = `Bearer ${customerToken}`;
     const response = await fetch('/api/orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(payload),
     });
     const data = await response.json();
@@ -136,7 +150,7 @@ async function boot() {
   }
   mountShell();
   bindNewsletter();
-  restoreCustomer();
+  await restoreCustomer();
   renderSummary();
   document.querySelectorAll('[data-phone]').forEach((element) => (element.textContent = shop.settings.phone));
   document.addEventListener('cart:change', renderSummary);

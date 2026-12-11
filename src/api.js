@@ -1,28 +1,45 @@
 /* ارتباط با سرور فروشگاه — همهٔ دادهٔ واقعی از این‌جا می‌آید */
 const TOKEN_KEY = 'arca_admin_token';
+const CUSTOMER_TOKEN_KEY = 'arca_customer_token';
 
-export function getToken() {
+function readToken(key) {
   try {
-    return localStorage.getItem(TOKEN_KEY) || '';
+    return localStorage.getItem(key) || '';
   } catch {
     return '';
   }
 }
 
-export function setToken(token) {
+function writeToken(key, token) {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
+    if (token) localStorage.setItem(key, token);
+    else localStorage.removeItem(key);
   } catch {
     /* ignore */
   }
 }
 
-export async function api(path, { method = 'GET', body, admin = false } = {}) {
+export function getToken() {
+  return readToken(TOKEN_KEY);
+}
+
+export function setToken(token) {
+  writeToken(TOKEN_KEY, token);
+}
+
+export function getCustomerToken() {
+  return readToken(CUSTOMER_TOKEN_KEY);
+}
+
+export function setCustomerToken(token) {
+  writeToken(CUSTOMER_TOKEN_KEY, token);
+}
+
+export async function api(path, { method = 'GET', body, admin = false, customer = false } = {}) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const token = getToken();
-  if (admin && token) headers.Authorization = `Bearer ${token}`;
+  const token = admin ? getToken() : customer ? getCustomerToken() : '';
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   let response;
   try {

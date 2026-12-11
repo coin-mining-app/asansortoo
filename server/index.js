@@ -36,6 +36,18 @@ import {
   createSession,
   sessionValid,
   destroySession,
+  registerCustomer,
+  loginCustomer,
+  createCustomerSession,
+  customerFromToken,
+  destroyCustomerSession,
+  updateCustomerProfile,
+  changeCustomerPassword,
+  listCustomers,
+  saveAdminCustomer,
+  deleteCustomer,
+  publicCustomer,
+  customerOrders,
   checkPassword,
   changePassword,
   backup,
@@ -216,7 +228,8 @@ async function handleApi(req, res, url) {
   if (route === 'POST /api/orders') {
     rateLimit(`order:${clientIp(req)}`, 12, 10 * 60_000);
     const body = await readBody(req);
-    const order = createOrder(body);
+    const customer = customerFromToken(bearer(req));
+    const order = createOrder({ ...body, customerId: customer?.id });
     return send(res, 201, { ok: true, order: { code: order.code, at: order.at, total: order.total, items: order.items, status: order.status } });
   }
 
@@ -238,6 +251,60 @@ async function handleApi(req, res, url) {
     rateLimit(`news:${clientIp(req)}`, 10, 10 * 60_000);
     const body = await readBody(req);
     return send(res, 201, { ok: true, email: addSubscriber(body.email) });
+  }
+
+  /* ---------- customer accounts ---------- */
+
+  if (route === 'POST /api/customer/register') {
+    rateLimit(`creg:${clientIp(req)}`, 6, 30 * 60_000);
+    const body = await readBody(req);
+    const customer = registerCustomer(body);
+    const token = createCustomerSession(customer.id);
+    return send(res, 201, { ok: true, token, customer: publicCustomer(customer) });
+  }
+
+  if (route === 'POST /api/customer/login') {
+    rateLimit(`clogin:${clientIp(req)}`, 12, 15 * 60_000);
+    const body = await readBody(req);
+    const customer = loginCustomer(body.phone, body.password || '');
+    if (!customer) throw new ApiError(401, 'شماره موبایل یا رمز ورود درست نیست.');
+    const token = createCustomerSession(customer.id);
+    return send(res, 200, { ok: true, token, customer: publicCustomer(customer) });
+  }
+
+  if (route === 'POST /api/customer/logout') {
+    destroyCustomerSession(bearer(req));
+    return send(res, 200, { ok: true });
+  }
+
+  if (route === 'GET /api/customer/me') {
+    const customer = customerFromToken(bearer(req));
+    if (!customer) throw new ApiError(401, 'برای دیدن حساب، وارد شوید.');
+    return send(res, 200, { ok: true, customer: publicCustomer(customer) });
+  }
+
+  if (route === 'GET /api/customer/orders') {
+    const customer = customerFromToken(bearer(req));
+    if (!customer) throw new ApiError(401, 'برای دیدن سفارش‌ها، وارد شوید.');
+    const orders = customerOrders(customer.id).map(({ phoneKey, ...order }) => order);
+    return send(res, 200, { ok: true, orders });
+  }
+
+  if (route === 'PATCH /api/customer/profile') {
+    const customer = customerFromToken(bearer(req));
+    if (!customer) throw new ApiError(401, 'برای ویرایش حساب، وارد شوید.');
+    const body = await readBody(req);
+    const updated = updateCustomerProfile(customer.id, body);
+    return send(res, 200, { ok: true, customer: publicCustomer(updated) });
+  }
+
+  if (route === 'POST /api/customer/password') {
+    rateLimit(`cpass:${clientIp(req)}`, 8, 15 * 60_000);
+    const customer = customerFromToken(bearer(req));
+    if (!customer) throw new ApiError(401, 'برای تغییر رمز، وارد شوید.');
+    const body = await readBody(req);
+    changeCustomerPassword(customer.id, body.current || '', body.password || '');
+    return send(res, 200, { ok: true, relogin: true });
   }
 
   if (route === 'POST /api/auth/login') {
@@ -270,6 +337,22 @@ async function handleApi(req, res, url) {
     }
 
     if (route === 'GET /api/admin/orders') return send(res, 200, { orders: listOrders() });
+
+    if (route === 'GET /api/admin/customers') {
+      return send(res, 200, { customers: listCustomers().map(publicCustomer) });
+    }
+
+    const customerAdminMatch = pathname.match(/^\/api\/admin\/customers\/([^/]+)$/);
+    if (customerAdminMatch && method === 'PATCH') {
+      const body = await readBody(req);
+      const updated = saveAdminCustomer(decodeURIComponent(customerAdminMatch[1]), body);
+      if (!updated) throw new ApiError(404, 'حساب مشتری پیدا نشد.');
+      return send(res, 200, { ok: true, customer: publicCustomer(updated) });
+    }
+    if (customerAdminMatch && method === 'DELETE') {
+      deleteCustomer(decodeURIComponent(customerAdminMatch[1]));
+      return send(res, 200, { ok: true });
+    }
 
     if (route === 'POST /api/admin/orders') {
       const body = await readBody(req);
@@ -319,6 +402,7 @@ async function handleApi(req, res, url) {
         orders: listOrders(),
         messages: listMessages(),
         subscribers: listSubscribers(),
+        customers: listCustomers().map(publicCustomer),
       });
     }
 

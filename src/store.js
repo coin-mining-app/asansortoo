@@ -1,7 +1,7 @@
 /* =========================================================
    دادهٔ فروشگاه — از سرور خوانده می‌شود و بین صفحه‌ها مشترک است
    ========================================================= */
-import { api, setToken, getToken } from './api.js';
+import { api, setToken, getToken, getCustomerToken, setCustomerToken } from './api.js';
 import {
   DEFAULT_SETTINGS,
   SEED_CATEGORIES,
@@ -120,6 +120,57 @@ export async function adminChangePassword(current, password) {
   setToken('');
 }
 
+/* ---------------- customer accounts ---------------- */
+
+export const hasCustomerToken = () => Boolean(getCustomerToken());
+
+export async function customerRegister(payload) {
+  const data = await api('/customer/register', { method: 'POST', body: payload });
+  setCustomerToken(data.token);
+  return data.customer;
+}
+
+export async function customerLogin(phone, password) {
+  const data = await api('/customer/login', { method: 'POST', body: { phone, password } });
+  setCustomerToken(data.token);
+  return data.customer;
+}
+
+export async function customerLogout() {
+  try {
+    await api('/customer/logout', { method: 'POST', customer: true });
+  } catch {
+    /* ignore */
+  }
+  setCustomerToken('');
+}
+
+export async function customerMe() {
+  if (!getCustomerToken()) return null;
+  try {
+    const data = await api('/customer/me', { customer: true });
+    return data.customer || null;
+  } catch {
+    setCustomerToken('');
+    return null;
+  }
+}
+
+export async function customerOrders() {
+  const data = await api('/customer/orders', { customer: true });
+  return data.orders || [];
+}
+
+export async function customerUpdateProfile(patch) {
+  const data = await api('/customer/profile', { method: 'PATCH', body: patch, customer: true });
+  return data.customer;
+}
+
+export async function customerChangePassword(current, password) {
+  await api('/customer/password', { method: 'POST', body: { current, password }, customer: true });
+  setCustomerToken('');
+}
+
 /* ---------------- admin data ---------------- */
 
 export async function adminLoad() {
@@ -135,6 +186,7 @@ export async function adminLoad() {
     orders: data.orders || [],
     messages: data.messages || [],
     subscribers: data.subscribers || [],
+    customers: data.customers || [],
   };
 }
 
@@ -193,6 +245,15 @@ export async function adminSaveOrder(code, order) {
     ? await api(`/admin/orders/${encodeURIComponent(code)}`, { method: 'PATCH', body: order, admin: true })
     : await api('/admin/orders', { method: 'POST', body: order, admin: true });
   return data.order;
+}
+
+export async function adminSaveCustomer(id, patch) {
+  const data = await api(`/admin/customers/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch, admin: true });
+  return data.customer;
+}
+
+export async function adminDeleteCustomer(id) {
+  await api(`/admin/customers/${encodeURIComponent(id)}`, { method: 'DELETE', admin: true });
 }
 
 export async function adminMessages() {

@@ -448,7 +448,7 @@ section { scroll-margin-top: 90px; }
 .control { display: flex; flex-direction: column; gap: 9px; }
 .control.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .control label, .field label { font-size: 12px; color: #9aa4b0; font-weight: 500; }
-select, input[type='text'], input[type='search'], input[type='number'], input[type='tel'], textarea, input:not([type]) {
+select, input[type='text'], input[type='search'], input[type='number'], input[type='tel'], input[type='email'], input[type='password'], textarea, input:not([type]) {
   background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line);
   border-radius: 12px; padding: 10px 13px; font-size: 13.5px; outline: none;
   transition: border-color 0.2s, background 0.2s; width: 100%;

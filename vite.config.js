@@ -40,6 +40,7 @@ export default defineConfig({
         track: page('./track.html'),
         about: page('./about.html'),
         contact: page('./contact.html'),
+        account: page('./account.html'),
       },
     },
   },

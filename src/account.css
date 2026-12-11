@@ -1,0 +1,125 @@
+/* صفحهٔ حساب مشتری — هم‌سبک با بقیهٔ صفحات فروشگاه */
+
+.account-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.account-tab {
+  flex: 1;
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.account-tab:hover,
+.account-tab.active {
+  color: var(--text);
+  border-color: var(--gold);
+  background: rgba(220, 181, 109, 0.1);
+}
+
+.account-form {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.account-hello {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.account-hello h3 {
+  margin: 0 0 4px;
+}
+
+#acc-orders {
+  display: grid;
+  gap: 10px;
+}
+
+#acc-orders .row-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+#acc-orders .row-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+#acc-orders .row-main small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+#acc-orders .order-items {
+  display: grid;
+  gap: 4px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+#acc-orders .order-items span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.76rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pill.green {
+  color: var(--teal);
+  border-color: rgba(106, 217, 200, 0.4);
+}
+
+.pill.red {
+  color: var(--danger);
+  border-color: rgba(255, 122, 122, 0.4);
+}
+
+.muted-empty {
+  padding: 22px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+}
+
+@media (max-width: 640px) {
+  .account-hello {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  #acc-orders .row-item {
+    flex-direction: column;
+  }
+}

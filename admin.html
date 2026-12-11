@@ -170,7 +170,7 @@
           <div class="panel-card">
             <div class="panel-head">
               <h3>مشتریان</h3>
-              <span class="fine">هر کس سفارشی ثبت کرده باشد، اینجا هست.</span>
+              <span class="fine" id="customers-summary">هر کس حساب بسازد یا سفارشی ثبت کند، اینجا هست.</span>
             </div>
             <div class="toolbar">
               <div class="search-wrap">
@@ -403,6 +403,39 @@
             <span class="fine">با تغییر هر گزینه، مدل و تصویر محصول به‌روز می‌شود.</span>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- customer editor -->
+    <div class="modal" id="customer-editor" aria-hidden="true">
+      <div class="modal-backdrop" data-cust-close></div>
+      <div class="modal-panel order-panel" role="dialog" aria-modal="true">
+        <button class="modal-close" data-cust-close aria-label="بستن">×</button>
+        <h2 id="cu-title">ویرایش حساب مشتری</h2>
+        <p class="fine" id="cu-sub"></p>
+        <form id="customer-form" class="editor-form" autocomplete="off">
+          <div class="field-row">
+            <div class="field"><label for="cu-name">نام مشتری</label><input id="cu-name" required /></div>
+            <div class="field"><label for="cu-phone">شماره تماس</label><input id="cu-phone" required inputmode="tel" /></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="cu-email">ایمیل</label><input id="cu-email" type="email" /></div>
+            <div class="field"><label for="cu-city">شهر</label><input id="cu-city" /></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="cu-postal">کد پستی</label><input id="cu-postal" inputmode="numeric" /></div>
+            <div class="field"><label for="cu-password">رمز ورود تازه (اختیاری)</label><input id="cu-password" type="password" placeholder="خالی بگذارید تا عوض نشود" autocomplete="new-password" /></div>
+          </div>
+          <div class="field"><label for="cu-address">نشانی</label><input id="cu-address" /></div>
+          <label class="param-toggle">
+            <span>حساب غیرفعال شود (مشتری نتواند وارد شود)</span>
+            <span class="switch"><input type="checkbox" id="cu-blocked" /><span></span></span>
+          </label>
+          <div class="editor-actions">
+            <button class="btn gold" type="submit">ذخیره حساب</button>
+            <button class="btn ghost" type="button" data-cust-close>انصراف</button>
+          </div>
+        </form>
       </div>
     </div>
 

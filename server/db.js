@@ -130,7 +130,7 @@ function normalizeProduct(raw, sort) {
 
 /* ---------------- seed / migration ---------------- */
 
-export const SEED_VERSION = 5;
+export const SEED_VERSION = 6;
 
 const metaGet = (key) => db.prepare('SELECT value FROM meta WHERE key = ?').get(key)?.value ?? null;
 const metaSet = (key, value) => db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));

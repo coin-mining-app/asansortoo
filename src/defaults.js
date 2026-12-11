@@ -82,6 +82,17 @@ export const KIND_LABELS = {
   rail: 'ریل راهنما',
   buffer: 'ضربه‌گیر',
   tools: 'ابزار و لوازم نصب',
+  gearbox: 'گیربکس',
+  hydraulic: 'واحد هیدرولیک',
+  cable: 'کابل و شیلنگ',
+  cabin: 'کابین',
+  device: 'قطعهٔ برقی',
+  fastener: 'بست و اتصال',
+  bearing: 'بلبرینگ و یاتاقان',
+  safety: 'ایمنی و پاراشوت',
+  fluid: 'روغن و روان‌کار',
+  disc: 'دیسک و فلکهٔ کوچک',
+  cylinder: 'سیلندر و لوله',
 };
 
 export const KIND_OPTIONS = Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }));

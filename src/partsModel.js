@@ -35,13 +35,14 @@ export const KIND_FIELDS = {
     { key: 'glass', label: 'لته شیشه‌ای', type: 'bool' },
   ],
   panel: [
-    { key: 'width', label: 'عرض', min: 0.3, max: 0.8, step: 0.01, unit: 'متر' },
-    { key: 'height', label: 'ارتفاع', min: 0.4, max: 1.2, step: 0.01, unit: 'متر' },
-    { key: 'depth', label: 'عمق', min: 0.12, max: 0.4, step: 0.01, unit: 'متر' },
+    { key: 'width', label: 'عرض', min: 0.08, max: 1.2, step: 0.01, unit: 'متر' },
+    { key: 'height', label: 'ارتفاع', min: 0.08, max: 1.6, step: 0.01, unit: 'متر' },
+    { key: 'depth', label: 'عمق', min: 0.02, max: 0.4, step: 0.01, unit: 'متر' },
     { key: 'screen', label: 'نمایشگر', type: 'bool' },
+    { key: 'plain', label: 'صفحهٔ ساده (بدون دکمه)', type: 'bool' },
   ],
   rail: [
-    { key: 'length', label: 'طول ریل', min: 1.2, max: 4, step: 0.1, unit: 'متر' },
+    { key: 'length', label: 'طول ریل', min: 0.3, max: 5.2, step: 0.1, unit: 'متر' },
     { key: 'width', label: 'عرض مقطع', min: 0.05, max: 0.16, step: 0.005, unit: 'متر' },
     { key: 'thickness', label: 'ضخامت', min: 0.008, max: 0.03, step: 0.002, unit: 'متر' },
   ],
@@ -49,13 +50,65 @@ export const KIND_FIELDS = {
     { key: 'height', label: 'ارتفاع', min: 0.5, max: 1.2, step: 0.01, unit: 'متر' },
     { key: 'diameter', label: 'قطر بدنه', min: 0.1, max: 0.28, step: 0.005, unit: 'متر' },
   ],
-  tools: [],
+  tools: [{ key: 'length', label: 'طول ابزار', min: 0.12, max: 0.6, step: 0.01, unit: 'متر' }],
+  gearbox: [
+    { key: 'bodyW', label: 'عرض بدنه', min: 0.2, max: 0.5, step: 0.01, unit: 'متر' },
+    { key: 'bodyH', label: 'ارتفاع بدنه', min: 0.2, max: 0.55, step: 0.01, unit: 'متر' },
+  ],
+  hydraulic: [
+    { key: 'tankL', label: 'حجم مخزن', min: 30, max: 120, step: 5, unit: 'لیتر' },
+  ],
+  cable: [
+    { key: 'cableD', label: 'قطر کابل', min: 0.004, max: 0.03, step: 0.001, unit: 'متر' },
+    { key: 'coilR', label: 'شعاع قرقره', min: 0.08, max: 0.3, step: 0.01, unit: 'متر' },
+    { key: 'turns', label: 'تعداد دور', min: 4, max: 14, step: 1, unit: 'دور' },
+  ],
+  cabin: [
+    { key: 'width', label: 'عرض کابین', min: 0.9, max: 2.2, step: 0.02, unit: 'متر' },
+    { key: 'depth', label: 'عمق کابین', min: 1, max: 2.6, step: 0.02, unit: 'متر' },
+    { key: 'height', label: 'ارتفاع کابین', min: 2, max: 2.8, step: 0.02, unit: 'متر' },
+  ],
+  device: [
+    { key: 'width', label: 'عرض', min: 0.04, max: 0.5, step: 0.005, unit: 'متر' },
+    { key: 'height', label: 'ارتفاع', min: 0.04, max: 0.6, step: 0.005, unit: 'متر' },
+    { key: 'depth', label: 'عمق', min: 0.02, max: 0.3, step: 0.005, unit: 'متر' },
+  ],
+  fastener: [
+    { key: 'size', label: 'قطر پیچ', min: 0.006, max: 0.03, step: 0.001, unit: 'متر' },
+    { key: 'length', label: 'طول', min: 0.02, max: 0.3, step: 0.005, unit: 'متر' },
+  ],
+  bearing: [
+    { key: 'outerD', label: 'قطر خارجی', min: 0.04, max: 0.25, step: 0.005, unit: 'متر' },
+    { key: 'innerD', label: 'قطر داخلی', min: 0.015, max: 0.15, step: 0.005, unit: 'متر' },
+    { key: 'width', label: 'عرض', min: 0.01, max: 0.08, step: 0.002, unit: 'متر' },
+  ],
+  safety: [
+    { key: 'width', label: 'عرض بدنه', min: 0.12, max: 0.35, step: 0.005, unit: 'متر' },
+    { key: 'height', label: 'ارتفاع بدنه', min: 0.15, max: 0.5, step: 0.005, unit: 'متر' },
+  ],
+  fluid: [
+    { key: 'volume', label: 'حجم', min: 0.2, max: 60, step: 0.1, unit: 'لیتر' },
+  ],
+  disc: [
+    { key: 'diameter', label: 'قطر', min: 0.06, max: 0.5, step: 0.005, unit: 'متر' },
+    { key: 'thickness', label: 'ضخامت', min: 0.006, max: 0.05, step: 0.002, unit: 'متر' },
+    { key: 'teeth', label: 'دندانه', type: 'bool' },
+    { key: 'blades', label: 'پره (فن)', type: 'bool' },
+    { key: 'caliper', label: 'کالیپر ترمز', type: 'bool' },
+    { key: 'pair', label: 'دو چرخ (آویز درب)', type: 'bool' },
+  ],
+  cylinder: [
+    { key: 'diameter', label: 'قطر', min: 0.03, max: 0.3, step: 0.005, unit: 'متر' },
+    { key: 'length', label: 'طول', min: 0.1, max: 1.2, step: 0.01, unit: 'متر' },
+    { key: 'stages', label: 'تعداد مرحله', min: 1, max: 3, step: 1, unit: 'مرحله' },
+    { key: 'lying', label: 'افقی (نرده و دستگیره)', type: 'bool' },
+  ],
 };
 
 export function defaultParams(kind) {
   const params = {};
   (KIND_FIELDS[kind] || []).forEach((field) => {
-    if (field.type === 'bool') params[field.key] = field.key === 'withSheave' || field.key === 'glass';
+    if (field.type === 'bool') params[field.key] = field.key === 'withSheave';
     else params[field.key] = Number(((field.min + field.max) / 2).toFixed(3));
   });
   return params;
@@ -250,8 +303,8 @@ function buildSheave(config, m, p) {
 
   for (let i = 0; i < grooves; i++) {
     const z = -T / 2 + 0.012 + (i * (T - 0.024)) / Math.max(1, grooves - 1);
-    const groove = torus(g, R * 0.93, 0.008, m.dark, 0, 0, z, 48);
-    groove.scale.set(1, 1, 0.6);
+    const groove = torus(g, R * 0.97, 0.009, m.steel, 0, 0, z, 56);
+    groove.scale.set(1, 1, 0.62);
   }
 
   const hub = cyl(g, R * 0.24, R * 0.24, T * 1.5, m.dark, 0, 0, 0, 28);
@@ -348,6 +401,19 @@ function buildPanel(config, m, p) {
   const D = p.depth ?? 0.22;
 
   box(g, W, H, D, m.body, 0, H / 2, 0);
+
+  if (p.plain) {
+    /* ورق پوششی: بدون دکمه، فقط خط درز و پیچ گوشه */
+    box(g, W - 0.02, H - 0.02, 0.008, m.bodyDark, 0, H / 2, D / 2 + 0.003);
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        const screw = cyl(g, 0.008, 0.008, 0.01, m.steel, sx * (W / 2 - 0.04), H / 2 + sy * (H / 2 - 0.04), D / 2 + 0.01, 12);
+        screw.rotation.x = Math.PI / 2;
+      }
+    }
+    return g;
+  }
+
   /* front door plate + seam */
   box(g, W - 0.03, H - 0.03, 0.012, m.bodyDark, 0, H / 2, D / 2 + 0.004);
   box(g, W - 0.09, 0.012, 0.014, m.rubber, 0, H * 0.62, D / 2 + 0.012);
@@ -458,19 +524,422 @@ function buildBuffer(config, m, p) {
   return g;
 }
 
-function buildTool(config, m) {
+function buildTool(config, m, p) {
+  /* آچار دو سر باز: دستهٔ روکش‌دار و سر شیاردار */
   const g = new THREE.Group();
-  const handle = cyl(g, 0.02, 0.024, 0.34, m.body, 0, 0.17, 0, 24);
-  handle.rotation.z = 0.12;
-  const head = box(g, 0.1, 0.05, 0.035, m.steel, 0.02, 0.36, 0);
-  head.rotation.z = 0.12;
-  box(g, 0.035, 0.028, 0.05, m.dark, 0.06, 0.36, 0);
-  const grip = cyl(g, 0.026, 0.026, 0.1, m.rubber, -0.02, 0.06, 0, 24);
-  grip.rotation.z = 0.12;
+  const scale = Math.max(0.5, Math.min(1.8, (p?.length ?? 0.32) / 0.32));
+
+  box(g, 0.035, 0.32 * scale, 0.012, m.body, 0, 0.2 * scale, 0);
+  box(g, 0.044, 0.12 * scale, 0.02, m.rubber, 0, 0.09 * scale, 0);
+  box(g, 0.07, 0.05, 0.014, m.steel, 0, 0.36 * scale, 0);
+  for (const sign of [-1, 1]) {
+    box(g, 0.022, 0.05, 0.014, m.steel, sign * 0.028, 0.4 * scale, 0);
+  }
+  box(g, 0.05, 0.03, 0.014, m.steel, 0, 0.04, 0);
+
   return g;
 }
 
-const BUILDERS = {
+function buildGearbox(config, m, p) {
+  const g = new THREE.Group();
+  const W = p.bodyW ?? 0.3;
+  const H = p.bodyH ?? 0.32;
+  const D = Math.max(0.16, W * 0.72);
+
+  /* بدنه و درپوش */
+  box(g, W, H, D, m.body, 0, H / 2 + 0.02, 0);
+  const cover = cyl(g, W * 0.5, W * 0.5, D * 0.96, m.bodyDark, 0, H + 0.02, 0, 36);
+  cover.rotation.x = Math.PI / 2;
+  /* پایه‌ها */
+  for (const sign of [-1, 1]) {
+    box(g, 0.1, 0.04, D * 1.1, m.steel, sign * W * 0.32, 0.02, 0);
+  }
+  /* شفت خروجی و فلنج */
+  const shaft = cyl(g, W * 0.09, W * 0.09, 0.16, m.steel, W / 2 + 0.05, H / 2 + 0.02, 0);
+  shaft.rotation.z = Math.PI / 2;
+  const flange = cyl(g, W * 0.3, W * 0.3, 0.03, m.steel, W / 2 + 0.01, H / 2 + 0.02, 0, 36);
+  flange.rotation.z = Math.PI / 2;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const bolt = cyl(g, 0.008, 0.008, 0.05, m.dark, W / 2 + 0.03, H / 2 + 0.02 + Math.cos(a) * W * 0.22, Math.sin(a) * W * 0.22, 12);
+    bolt.rotation.z = Math.PI / 2;
+  }
+  /* شفت ورودی (ماردون) */
+  const input = cyl(g, 0.03, 0.03, 0.16, m.steel, 0, H / 2 + 0.02, -D / 2 - 0.06);
+  input.rotation.x = Math.PI / 2;
+  const inputCap = cyl(g, 0.05, 0.05, 0.03, m.dark, 0, H / 2 + 0.02, -D / 2 - 0.01);
+  inputCap.rotation.x = Math.PI / 2;
+  /* درپوش روغن و پلاک */
+  const plug = cyl(g, 0.022, 0.022, 0.03, m.steel, W * 0.3, H + W * 0.24, 0, 18);
+  plug.rotation.z = 0.5;
+  box(g, W * 0.34, H * 0.2, 0.004, m.steel, -W * 0.2, H * 0.62, D / 2 + 0.002);
+
+  return g;
+}
+
+function buildHydraulic(config, m, p) {
+  const g = new THREE.Group();
+  const litres = Math.max(20, Number(p.tankL) || 60);
+  const tankW = 0.34 + litres * 0.0016;
+  const tankH = 0.26 + litres * 0.0014;
+  const tankD = 0.28 + litres * 0.0012;
+
+  /* مخزن */
+  box(g, tankW, tankH, tankD, m.body, 0, tankH / 2, 0);
+  box(g, tankW * 1.02, 0.02, tankD * 1.02, m.bodyDark, 0, tankH + 0.01, 0);
+  /* موتور روی مخزن */
+  const motorR = 0.1;
+  const motorY = tankH + 0.02 + motorR;
+  const motor = cyl(g, motorR, motorR, 0.26, m.bodyDark, -tankW * 0.18, motorY, 0);
+  motor.rotation.z = Math.PI / 2;
+  const motorCap = cyl(g, motorR * 1.08, motorR * 1.08, 0.03, m.steel, -tankW * 0.18 + 0.14, motorY, 0);
+  motorCap.rotation.z = Math.PI / 2;
+  /* پمپ و بلوک شیر */
+  cyl(g, 0.06, 0.06, 0.14, m.steel, -tankW * 0.18 + 0.24, motorY, 0.02);
+  box(g, 0.16, 0.1, 0.12, m.bodyDark, -tankW * 0.18 + 0.28, motorY + 0.1, 0.02);
+  const knob = cyl(g, 0.028, 0.028, 0.05, m.dark, -tankW * 0.18 + 0.28, motorY + 0.17, 0.02, 20);
+  knob.castShadow = true;
+  /* گیج فشار */
+  const dial = cyl(g, 0.04, 0.04, 0.03, m.steel, tankW * 0.28, tankH + 0.12, 0.06, 28);
+  dial.rotation.x = Math.PI / 2;
+  cyl(g, 0.012, 0.012, 0.1, m.steel, tankW * 0.28, tankH + 0.06, 0.06, 14);
+  /* شیلنگ */
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(tankW * 0.22, motorY, -0.08),
+    new THREE.Vector3(tankW * 0.4, tankH + 0.08, -0.1),
+    new THREE.Vector3(tankW * 0.42, 0.1, -0.14),
+    new THREE.Vector3(tankW * 0.32, 0.04, -0.2),
+  ]);
+  const hose = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.012, 10, false), m.rubber);
+  hose.castShadow = true;
+  g.add(hose);
+
+  return g;
+}
+
+function buildCable(config, m, p) {
+  const g = new THREE.Group();
+  const cableD = Math.max(0.004, p.cableD ?? 0.012);
+  const r = Math.max(0.004, cableD / 2);
+  const coilR = p.coilR ?? 0.18;
+  const turns = Math.max(3, Math.round(p.turns ?? 9));
+
+  /* هستهٔ وسط قرقره */
+  const core = cyl(g, coilR * 0.55, coilR * 0.55, turns * r * 2.2, m.dark, 0, 0, 0, 32);
+  core.receiveShadow = true;
+  for (let i = 0; i < turns; i++) {
+    const ring = torus(g, coilR * 0.86, r, m.body, 0, -turns * r + i * r * 2.1, 0, 56);
+    ring.rotation.x = Math.PI / 2;
+  }
+  const tail = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(coilR * 0.86, -turns * r, 0),
+    new THREE.Vector3(coilR * 1.55, -turns * r + 0.01, 0.08),
+    new THREE.Vector3(coilR * 1.75, -coilR * 0.8 + 0.02, 0.22),
+    new THREE.Vector3(coilR * 1.25, -coilR * 0.8 + 0.02, 0.34),
+  ]);
+  const tip = new THREE.Mesh(new THREE.TubeGeometry(tail, 48, r, 10, false), m.body);
+  tip.castShadow = true;
+  g.add(tip);
+
+  return g;
+}
+
+function buildCabin(config, m, p) {
+  const g = new THREE.Group();
+  const W = p.width ?? 1.1;
+  const D = p.depth ?? 1.4;
+  const H = p.height ?? 2.2;
+  const wall = 0.03;
+  const doorW = Math.min(0.9, W * 0.7);
+
+  /* کف، سقف و دیوارها */
+  box(g, W, 0.05, D, m.bodyDark, 0, 0.025, 0);
+  box(g, W, 0.04, D, m.body, 0, H, 0);
+  box(g, W, H, wall, m.body, 0, H / 2, -D / 2);
+  box(g, wall, H, D, m.body, -W / 2, H / 2, 0);
+  box(g, wall, H, D, m.body, W / 2, H / 2, 0);
+  /* دیوار جلو با بازشوی درب */
+  const side = (W - doorW) / 2;
+  for (const sign of [-1, 1]) {
+    box(g, side, H, wall, m.body, sign * (W / 2 - side / 2), H / 2, D / 2);
+  }
+  box(g, doorW, H - 2.1 > 0 ? 0.1 : H - 2.05, wall, m.body, 0, H - 0.02, D / 2);
+  /* لته‌های درب با قاب تیره و دستگیره */
+  box(g, doorW + 0.04, 2.11, 0.012, m.dark, 0, 1.08, D / 2 + 0.008);
+  for (const sign of [-1, 1]) {
+    box(g, doorW / 2 - 0.02, 2.04, 0.02, sign < 0 ? m.bodyDark : m.steel, sign * doorW / 4, 1.05, D / 2 + 0.02);
+    box(g, 0.02, 0.16, 0.024, m.dark, sign * 0.06, 1.02, D / 2 + 0.04);
+  }
+  /* نرده و روشنایی سقف */
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, W * 0.7, 18), m.steel);
+  rail.rotation.z = Math.PI / 2;
+  rail.position.set(0, 0.9, -D / 2 + 0.06);
+  rail.castShadow = true;
+  g.add(rail);
+  for (const sign of [-1, 1]) {
+    const post = cyl(g, 0.012, 0.012, 0.16, m.steel, sign * W * 0.3, 0.98, -D / 2 + 0.06, 12);
+    post.castShadow = true;
+  }
+  const lamp = new THREE.Mesh(
+    new THREE.PlaneGeometry(W * 0.5, D * 0.5),
+    new THREE.MeshStandardMaterial({ color: '#f5f1e6', emissive: '#ffe9bf', emissiveIntensity: 0.85, side: THREE.DoubleSide })
+  );
+  lamp.rotation.x = Math.PI / 2;
+  lamp.position.y = H - 0.012;
+  g.add(lamp);
+
+  return g;
+}
+
+function buildDevice(config, m, p) {
+  const g = new THREE.Group();
+  const W = p.width ?? 0.09;
+  const H = p.height ?? 0.09;
+  const D = p.depth ?? 0.06;
+
+  box(g, W, H, D, m.body, 0, H / 2, 0);
+  box(g, W * 0.94, H * 0.9, 0.006, m.bodyDark, 0, H / 2, D / 2 + 0.003);
+  /* ترمینال‌ها */
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const x = -W * 0.3 + (i * W * 0.6) / 3;
+      box(g, W * 0.1, H * 0.08, D * 0.18, m.steel, x, H / 2 + side * H * 0.42, -D * 0.15);
+    }
+  }
+  /* چراغ نشانگر و برچسب */
+  for (let i = 0; i < 2; i++) {
+    const led = new THREE.Mesh(
+      new THREE.CircleGeometry(Math.min(W, H) * 0.06, 12),
+      new THREE.MeshStandardMaterial({ color: i ? '#7dffbe' : '#ffd36a', emissive: i ? '#28d78a' : '#ffb020', emissiveIntensity: 1.6 })
+    );
+    led.position.set(-W * 0.2 + i * W * 0.16, H * 0.78, D / 2 + 0.008);
+    g.add(led);
+  }
+  box(g, W * 0.5, H * 0.16, 0.005, m.steel, W * 0.12, H * 0.3, D / 2 + 0.006);
+  /* گیرهٔ ریل */
+  box(g, W * 0.4, H * 0.9, 0.012, m.dark, 0, H / 2, -D / 2 - 0.006);
+
+  return g;
+}
+
+function buildFastener(config, m, p) {
+  const g = new THREE.Group();
+  const size = Math.max(0.006, p.size ?? 0.014);
+  const L = Math.max(size * 2, p.length ?? 0.06);
+  const headH = size * 0.7;
+  const head = cyl(g, size * 1.15, size * 1.15, headH, m.steel, 0, L - headH / 2, 0, 6);
+  void head;
+  cyl(g, size / 2, size / 2, L, m.steel, 0, L / 2, 0, 20);
+  const nut = cyl(g, size * 1.05, size * 1.05, headH, m.dark, 0, headH / 2 + 0.002, 0, 6);
+  void nut;
+  const washer = torus(g, size * 0.95, size * 0.22, m.steel, 0, headH + size * 1.1, 0, 24);
+  washer.rotation.x = Math.PI / 2;
+  /* رزوه‌های ساده روی بدنه */
+  const threads = Math.max(3, Math.round(L / (size * 1.4)));
+  for (let i = 0; i < threads; i++) {
+    const ring = torus(g, size * 0.55, size * 0.1, m.dark, 0, headH + size * 1.4 + i * (size * 1.2), 0, 18);
+    ring.rotation.x = Math.PI / 2;
+  }
+
+  return g;
+}
+
+function buildBearing(config, m, p) {
+  const g = new THREE.Group();
+  const outer = Math.max(0.04, p.outerD ?? 0.09);
+  const inner = Math.min(outer * 0.85, Math.max(0.015, p.innerD ?? 0.045));
+  const W = p.width ?? 0.022;
+  const mid = (outer + inner) / 4;
+  const band = (outer - inner) / 2;
+
+  const outerRing = torus(g, inner / 2 + band * 0.72, band * 0.3, m.steel, 0, W / 2, 0, 56);
+  outerRing.rotation.x = Math.PI / 2;
+  const outerRing2 = outerRing.clone();
+  outerRing2.position.y = 0.004;
+  g.add(outerRing2);
+  const innerRing = torus(g, inner / 2 + band * 0.12, band * 0.24, m.steel, 0, W / 2, 0, 48);
+  innerRing.rotation.x = Math.PI / 2;
+  void mid;
+  /* ساچمه‌ها */
+  const ballR = band * 0.28;
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(ballR, 16, 12), m.steel);
+    ball.position.set(Math.cos(a) * (inner / 2 + band * 0.5), W / 2, Math.sin(a) * (inner / 2 + band * 0.5));
+    ball.castShadow = true;
+    g.add(ball);
+  }
+  /* حلقهٔ آب‌بند */
+  const seal = cyl(g, outer / 2 - 0.001, outer / 2 - 0.001, 0.002, m.rubber, 0, W, 0, 48);
+  seal.castShadow = false;
+
+  return g;
+}
+
+function buildSafety(config, m, p) {
+  const g = new THREE.Group();
+  const W = p.width ?? 0.2;
+  const H = p.height ?? 0.3;
+  const railW = 0.03;
+
+  /* ریل راهنما */
+  box(g, railW, H * 1.4, 0.05, m.steel, 0, H * 0.7, 0);
+  /* بدنهٔ کفشک ایمنی */
+  box(g, W * 1.05, H * 0.7, 0.14, m.body, 0, H * 0.35, 0);
+  /* کفشک‌های گوه‌ای که روی ریل می‌نشینند */
+  for (const sign of [-1, 1]) {
+    const wedge = box(g, W * 0.26, H * 0.5, 0.11, m.bodyDark, sign * (railW / 2 + W * 0.11), H * 0.7, 0);
+    wedge.rotation.z = sign * 0.2;
+  }
+  /* فنر و میلهٔ اتصال */
+  for (let i = 0; i < 6; i++) {
+    const ring = torus(g, W * 0.1, 0.006, m.steel, 0, H * 0.12 + i * 0.016, 0.06, 22);
+    ring.rotation.x = Math.PI / 2;
+  }
+  const rod = cyl(g, 0.01, 0.01, H * 0.75, m.steel, W * 0.36, H * 0.6, 0.04, 14);
+  rod.rotation.z = 0.2;
+  box(g, W * 1.1, 0.02, 0.12, m.steel, 0, H * 0.06, 0);
+
+  return g;
+}
+
+function buildFluid(config, m, p) {
+  const g = new THREE.Group();
+  const litres = Math.max(1, Number(p.volume) || 5);
+  const s = 0.12 + Math.cbrt(litres) * 0.075;
+  const W = s * 0.85;
+  const H = s;
+  const D = s * 0.6;
+
+  if (litres >= 10) {
+    /* بشکهٔ روغن */
+    const radius = 0.13 + litres * 0.0006;
+    const height = Math.min(0.95, Math.max(0.28, litres / 1000 / (Math.PI * radius * radius)));
+    cyl(g, radius, radius, height, m.body, 0, height / 2, 0, 40);
+    for (const y of [height * 0.32, height * 0.68]) {
+      const rib = torus(g, radius * 0.99, 0.012, m.bodyDark, 0, y, 0, 40);
+      rib.rotation.x = Math.PI / 2;
+    }
+    cyl(g, radius * 0.98, radius * 0.98, 0.02, m.bodyDark, 0, height, 0, 40);
+    cyl(g, radius * 0.22, radius * 0.22, 0.035, m.steel, radius * 0.5, height + 0.02, 0, 20);
+    box(g, radius * 0.9, height * 0.32, 0.006, m.steel, 0, height * 0.55, radius + 0.002);
+  } else {
+    box(g, W, H, D, m.body, 0, H / 2, 0);
+    box(g, W * 1.03, 0.018, D * 1.03, m.bodyDark, 0, H - 0.009, 0);
+    /* درپوش و دسته */
+    cyl(g, W * 0.12, W * 0.12, 0.03, m.steel, W * 0.28, H + 0.012, 0, 18);
+    box(g, W * 0.16, 0.026, 0.02, m.bodyDark, -W * 0.12, H + 0.012, 0);
+    /* برچسب */
+    box(g, W * 0.6, H * 0.4, 0.004, m.steel, 0, H * 0.55, D / 2 + 0.002);
+    box(g, W * 0.5, 0.012, 0.005, m.dark, 0, H * 0.36, D / 2 + 0.004);
+    box(g, W * 0.4, 0.012, 0.005, m.dark, 0, H * 0.3, D / 2 + 0.004);
+  }
+
+  return g;
+}
+
+function buildDisc(config, m, p) {
+  const g = new THREE.Group();
+  const D = Math.max(0.06, p.diameter ?? 0.2);
+  const T = Math.max(0.006, p.thickness ?? 0.02);
+  const R = D / 2;
+
+  if (p.pair) {
+    /* آویز درب: دو چرخ ایستاده روی یک براکت */
+    for (const sign of [-1, 1]) {
+      const wheel = cyl(g, R, R, T, m.steel, sign * R * 1.35, R, 0, 36);
+      wheel.rotation.z = Math.PI / 2;
+      const hub = cyl(g, R * 0.28, R * 0.28, T * 1.8, m.dark, sign * R * 1.35, R, 0, 20);
+      hub.rotation.z = Math.PI / 2;
+    }
+    box(g, R * 4.4, R * 0.7, R * 1.4, m.bodyDark, 0, R * 2.15, 0);
+    box(g, R * 1.1, R * 1.1, 0.012, m.steel, 0, R * 2.7, 0);
+    for (const sign of [-1, 1]) {
+      cyl(g, R * 0.1, R * 0.1, R * 0.7, m.steel, sign * R * 0.4, R * 2.7 + R * 0.5, 0, 14);
+    }
+    return g;
+  }
+
+  const disc = cyl(g, R, R, T, m.body, 0, T / 2 + 0.005, 0, 48);
+  void disc;
+  cyl(g, R * 0.32, R * 0.32, T * 1.4, m.dark, 0, T / 2 + 0.005, 0, 28);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const hole = cyl(g, R * 0.08, R * 0.08, T * 1.3, m.dark, Math.cos(a) * R * 0.55, T / 2 + 0.005, Math.sin(a) * R * 0.55, 16);
+    void hole;
+  }
+  if (p.teeth) {
+    const count = 28;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const tooth = box(g, R * 0.08, T * 0.9, R * 0.1, m.bodyDark, Math.cos(a) * R * 1.02, T / 2 + 0.005, Math.sin(a) * R * 1.02);
+      tooth.rotation.y = -a;
+    }
+  }
+  if (p.blades) {
+    const hub = cyl(g, R * 0.26, R * 0.26, T * 2.2, m.dark, 0, T + 0.01, 0, 24);
+    hub.castShadow = true;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const blade = box(g, R * 0.62, 0.004, R * 0.34, m.bodyDark, Math.cos(a) * R * 0.58, T + 0.014, Math.sin(a) * R * 0.58);
+      blade.rotation.y = -a;
+      blade.rotation.x = 0.45;
+    }
+    /* حفاظ سیمی دور فن */
+    const guard = torus(g, R * 0.99, 0.008, m.steel, 0, T + 0.02, 0, 48);
+    guard.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      box(g, R * 1.9, 0.006, 0.008, m.steel, 0, T + 0.02, 0).rotation.y = a;
+    }
+  }
+  if (p.caliper) {
+    const caliper = box(g, R * 0.5, 0.09, R * 0.34, m.bodyDark, R * 0.78, 0.045, 0);
+    caliper.castShadow = true;
+    box(g, R * 0.26, 0.05, R * 0.22, m.steel, R * 0.82, 0.045, 0);
+    cyl(g, 0.012, 0.012, R * 0.5, m.steel, R * 0.5, 0.06, 0, 14).rotation.z = Math.PI / 2;
+  }
+
+  return g;
+}
+
+function buildCylinder(config, m, p) {
+  const g = new THREE.Group();
+  const D = Math.max(0.03, p.diameter ?? 0.08);
+  const L = Math.max(0.1, p.length ?? 0.5);
+  const stages = Math.max(1, Math.min(3, Math.round(p.stages ?? 1)));
+
+  box(g, D * 2.2, 0.03, D * 2.2, m.steel, 0, 0.015, 0);
+  const bodyH = L * (stages === 1 ? 0.82 : 0.5);
+  cyl(g, D / 2, D / 2, bodyH, m.body, 0, 0.03 + bodyH / 2, 0, 40);
+  cyl(g, D / 2 * 1.06, D / 2 * 1.06, 0.025, m.bodyDark, 0, 0.03 + bodyH, 0, 40);
+  let y = 0.03 + bodyH;
+  let lastR = D / 2;
+  if (stages === 1) {
+    const rodL = L - bodyH;
+    cyl(g, lastR * 0.34, lastR * 0.34, rodL, m.steel, 0, y + rodL / 2, 0, 24);
+    y += rodL;
+  } else {
+    for (let i = 1; i < stages; i++) {
+      const r = lastR * (1 - 0.24 * i);
+      const segH = (L - bodyH) / (stages - 1);
+      cyl(g, r, r, segH, i % 2 ? m.bodyDark : m.steel, 0, y + segH / 2, 0, 36);
+      y += segH;
+      lastR = r;
+    }
+  }
+  cyl(g, lastR * 1.2, lastR * 1.2, 0.02, m.steel, 0, y + 0.01, 0, 28);
+  /* اتصال هیدرولیک */
+  const port = cyl(g, D * 0.1, D * 0.1, D * 0.4, m.steel, D * 0.62, 0.08, 0, 16);
+  port.rotation.z = Math.PI / 2;
+
+  /* نرده و دستگیره روی زمین دراز می‌کشند */
+  if (p.lying) g.rotation.z = Math.PI / 2;
+
+  return g;
+}
+
+export const BUILDERS = {
   motor: buildMotor,
   sheave: buildSheave,
   rope: buildRope,
@@ -479,6 +948,17 @@ const BUILDERS = {
   rail: buildRail,
   buffer: buildBuffer,
   tools: buildTool,
+  gearbox: buildGearbox,
+  hydraulic: buildHydraulic,
+  cable: buildCable,
+  cabin: buildCabin,
+  device: buildDevice,
+  fastener: buildFastener,
+  bearing: buildBearing,
+  safety: buildSafety,
+  fluid: buildFluid,
+  disc: buildDisc,
+  cylinder: buildCylinder,
 };
 
 export function createPartModel(config = {}) {

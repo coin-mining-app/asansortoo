@@ -130,7 +130,7 @@ function normalizeProduct(raw, sort) {
 
 /* ---------------- seed / migration ---------------- */
 
-export const SEED_VERSION = 4;
+export const SEED_VERSION = 5;
 
 const metaGet = (key) => db.prepare('SELECT value FROM meta WHERE key = ?').get(key)?.value ?? null;
 const metaSet = (key, value) => db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));
@@ -197,6 +197,20 @@ export function ensureSeed() {
 
   migrateBrandName();
   migrateCopy();
+  migrateStats();
+}
+
+/* آمار صفحهٔ اول را با تعداد واقعی قطعات و دسته‌ها هم‌خوان می‌کند */
+function migrateStats() {
+  if (metaGet('stats_v1')) return;
+  const stored = getSettings();
+  const stats = Array.isArray(stored.stats) ? stored.stats : [];
+  const old = stats.some((item) => item.value === '۱۲۰۰+' || item.value === '۷');
+  if (old) {
+    stored.stats = DEFAULT_SETTINGS.stats.map((item) => ({ ...item }));
+    db.prepare('UPDATE settings SET data = ? WHERE id = 1').run(JSON.stringify(stored));
+  }
+  metaSet('stats_v1', '1');
 }
 
 /* یک‌بار متن قدیمی «همه با مدل سه‌بعدی زنده» را با متن هم‌خوان با عکس واقعی عوض می‌کند */

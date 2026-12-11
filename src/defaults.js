@@ -11,6 +11,9 @@ export const SEED_CATEGORIES = [
   { key: 'rail', name: 'ریل و اتصالات' },
   { key: 'safety', name: 'ایمنی و ضربه‌گیر' },
   { key: 'cabin', name: 'کابین و متعلقات' },
+  { key: 'gearbox', name: 'گیربکس و هیدرولیک' },
+  { key: 'cable', name: 'کابل و سیم‌کشی' },
+  { key: 'tools', name: 'ابزار و لوازم نصب' },
 ];
 
 export const DEFAULT_SETTINGS = {
@@ -39,9 +42,9 @@ export const DEFAULT_SETTINGS = {
   address: 'تهران، خیابان ولیعصر، پلاک ۱۲۴۵',
   hours: 'شنبه تا پنجشنبه، ۸ تا ۱۸',
   stats: [
-    { value: '۱۲۰۰+', label: 'قطعه در انبار' },
+    { value: '۳۴۰+', label: 'قطعه در انبار' },
     { value: '۱۸', label: 'سال تجربه فنی' },
-    { value: '۷', label: 'دسته قطعات' },
+    { value: '۱۰', label: 'دسته قطعات' },
     { value: '۲۴/۷', label: 'پشتیبانی فنی' },
   ],
   features: [
@@ -78,6 +81,7 @@ export const KIND_LABELS = {
   panel: 'تابلو کنترل',
   rail: 'ریل راهنما',
   buffer: 'ضربه‌گیر',
+  tools: 'ابزار و لوازم نصب',
 };
 
 export const KIND_OPTIONS = Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }));

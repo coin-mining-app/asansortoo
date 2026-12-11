@@ -49,6 +49,7 @@ export const KIND_FIELDS = {
     { key: 'height', label: 'ارتفاع', min: 0.5, max: 1.2, step: 0.01, unit: 'متر' },
     { key: 'diameter', label: 'قطر بدنه', min: 0.1, max: 0.28, step: 0.005, unit: 'متر' },
   ],
+  tools: [],
 };
 
 export function defaultParams(kind) {
@@ -457,6 +458,18 @@ function buildBuffer(config, m, p) {
   return g;
 }
 
+function buildTool(config, m) {
+  const g = new THREE.Group();
+  const handle = cyl(g, 0.02, 0.024, 0.34, m.body, 0, 0.17, 0, 24);
+  handle.rotation.z = 0.12;
+  const head = box(g, 0.1, 0.05, 0.035, m.steel, 0.02, 0.36, 0);
+  head.rotation.z = 0.12;
+  box(g, 0.035, 0.028, 0.05, m.dark, 0.06, 0.36, 0);
+  const grip = cyl(g, 0.026, 0.026, 0.1, m.rubber, -0.02, 0.06, 0, 24);
+  grip.rotation.z = 0.12;
+  return g;
+}
+
 const BUILDERS = {
   motor: buildMotor,
   sheave: buildSheave,
@@ -465,6 +478,7 @@ const BUILDERS = {
   panel: buildPanel,
   rail: buildRail,
   buffer: buildBuffer,
+  tools: buildTool,
 };
 
 export function createPartModel(config = {}) {

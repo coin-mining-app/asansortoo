@@ -12,18 +12,11 @@ import {
   normalize,
   stockInfo,
 } from './store.js';
-import { PartViewer, renderThumbnail } from './viewer.js';
 import { addToCart } from './cart.js';
 import { mountShell, applyBrand, bindNewsletter, toast, $, $$ } from './ui.js';
 import { thumbUrl } from './thumbs.js';
 
-const BLANK =
-  'data:image/svg+xml;charset=utf-8,' +
-  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>');
-
 const shop = state();
-const thumbCache = new Map();
-const sig = (model) => JSON.stringify(model);
 
 /* ---------------- settings ---------------- */
 
@@ -74,19 +67,47 @@ let featured = null;
 let heroConfig = { kind: 'motor', color: '#c9a45f', finish: 'paint', params: {} };
 let heroViewer = null;
 
+/* نسخهٔ سبک بالای صفحه: یک عکس ثابت بدون بارگذاری کتابخانهٔ سه‌بعدی */
+function showHeroStill() {
+  const canvas = $('#hero-canvas');
+  canvas.innerHTML = `<img class="stage-still-img" src="${thumbUrl(featured)}" alt="${featured.name}" />`;
+  document.querySelector('.hero-stage')?.classList.add('stage-still');
+  $('#hero-spin').hidden = true;
+  $('#hero-colors').hidden = true;
+}
+
 function initHero() {
   featured = shop.products.find((product) => product.kind === 'motor') || shop.products[0];
   if (!featured) return;
   heroConfig = JSON.parse(JSON.stringify(featured.model));
-  try {
-    heroViewer = new PartViewer($('#hero-canvas'), heroConfig, { autoRotate: true });
-  } catch (error) {
-    console.warn('WebGL unavailable', error);
-    $('#hero-canvas').innerHTML =
-      '<div class="empty" style="margin:40px;border:0">مرورگر شما نمایش سه‌بعدی را پشتیبانی نمی‌کند.</div>';
-  }
   $('#hero-open').href = `/product.html?id=${encodeURIComponent(featured.id)}`;
   renderHeroSwatches();
+
+  /* روی موبایل، شبکهٔ کند و حالت «کم‌مصرف» مدل سه‌بعدی بارگذاری نمی‌شود */
+  const connection = navigator.connection || {};
+  const lightMode =
+    window.innerWidth < 720 ||
+    connection.saveData === true ||
+    /(^|-)2g$/.test(connection.effectiveType || '') ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (lightMode) {
+    showHeroStill();
+    return;
+  }
+
+  /* سه‌بعدی فقط پس از نمایش اولیهٔ صفحه و به‌صورت جداگانه دانلود می‌شود */
+  const start = async () => {
+    if (heroViewer) return;
+    try {
+      const { PartViewer } = await import('./viewer.js');
+      heroViewer = new PartViewer($('#hero-canvas'), heroConfig, { autoRotate: true });
+    } catch (error) {
+      console.warn('3D unavailable', error);
+      showHeroStill();
+    }
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 3000 });
+  else setTimeout(start, 900);
 }
 
 function renderHeroSwatches() {
@@ -210,7 +231,7 @@ function cardHTML(product) {
   return `
     <article class="card">
       <a class="card-media" href="/product.html?id=${encodeURIComponent(product.id)}" aria-label="صفحهٔ ${product.name}">
-        <img data-thumb="${product.id}" src="${product.image ? product.image : BLANK}" alt="${product.name}" loading="lazy" class="${product.image ? 'loaded' : ''}" />
+        <img src="${thumbUrl(product)}" alt="${product.name}" loading="lazy" class="loaded" />
         <span class="badge">${categoryName(product.category)}</span>
       </a>
       <div class="card-body">
@@ -231,35 +252,6 @@ function cardHTML(product) {
     </article>`;
 }
 
-function queueThumbs(items) {
-  items
-    .filter((product) => !product.image)
-    .forEach((product, index) => {
-      const img = grid.querySelector(`img[data-thumb="${product.id}"]`);
-      if (!img) return;
-      const key = sig(product.model);
-      const cached = thumbCache.get(key);
-      if (cached) {
-        img.src = cached;
-        img.classList.add('loaded');
-        return;
-      }
-      setTimeout(() => {
-        try {
-          const url = renderThumbnail(product.model, key);
-          thumbCache.set(key, url);
-          const target = grid.querySelector(`img[data-thumb="${product.id}"]`);
-          if (target) {
-            target.src = url;
-            target.classList.add('loaded');
-          }
-        } catch (error) {
-          console.warn('thumbnail failed', error);
-        }
-      }, 80 + index * 90);
-    });
-}
-
 function renderCatalog(resetPage = false) {
   if (resetPage) list.visible = PAGE_SIZE;
   const all = currentProducts();
@@ -275,8 +267,6 @@ function renderCatalog(resetPage = false) {
   const more = $('#load-more');
   more.hidden = all.length <= items.length;
   more.textContent = `نمایش ${faNum(Math.min(PAGE_SIZE, all.length - items.length))} قطعهٔ بیشتر`;
-
-  queueThumbs(items);
 }
 
 function renderAll() {

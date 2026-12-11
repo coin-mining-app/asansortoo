@@ -54,6 +54,7 @@ import {
   restoreBackup,
   resetStore,
 } from './db.js';
+import { notifyOrder, notifyOrderStatus, smsStatus, smsLogs, sendSms, smsSettings } from './sms.js';
 
 const PORT = Number(process.env.ARCA_API_PORT || process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -149,6 +150,12 @@ const clientIp = (req) => {
   return forwarded.length ? forwarded[forwarded.length - 1] : req.socket.remoteAddress || 'local';
 };
 
+const publicSettings = (settings) => ({
+  ...settings,
+  sms: { ...(settings.sms || {}), apiKey: '', hasKey: Boolean(settings.sms?.apiKey) },
+});
+const adminSettings = () => publicSettings(getSettings());
+
 const publicProduct = (product) => ({
   id: product.id,
   name: product.name,
@@ -160,6 +167,7 @@ const publicProduct = (product) => ({
   stock: product.stock,
   inquiry: Boolean(product.inquiry),
   image: product.image || null,
+  images: product.images || [],
   desc: product.desc || '',
   features: product.features || [],
   specs: product.specs || [],
@@ -204,10 +212,11 @@ async function handleApi(req, res, url) {
   if (route === 'GET /api/health') return send(res, 200, { ok: true, time: new Date().toISOString() });
 
   if (route === 'GET /api/shop') {
+    const { sms, ...shopSettings } = getSettings();
     return send(res, 200, {
       products: getProducts(),
       categories: getCategories(),
-      settings: getSettings(),
+      settings: shopSettings,
       meta: { now: new Date().toISOString() },
     });
   }
@@ -230,6 +239,8 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     const customer = customerFromToken(bearer(req));
     const order = createOrder({ ...body, customerId: customer?.id });
+    /* پیامک در پس‌زمینه فرستاده می‌شود تا ثبت سفارش معطل نماند */
+    notifyOrder(order).catch((error) => console.warn('[sms]', error?.message || error));
     return send(res, 201, { ok: true, order: { code: order.code, at: order.at, total: order.total, items: order.items, status: order.status } });
   }
 
@@ -364,9 +375,14 @@ async function handleApi(req, res, url) {
     if (orderMatch && method === 'PATCH') {
       const body = await readBody(req);
       const code = decodeURIComponent(orderMatch[1]);
+      const before = listOrders().find((item) => item.code === code);
       const simple = Object.keys(body).length === 1 && typeof body.status === 'string';
       const order = simple ? setOrderStatus(code, body.status) : saveAdminOrder(code, body);
       if (!order) throw new ApiError(404, 'سفارش پیدا نشد.');
+      /* فقط وقتی وضعیت عوض شود، پیامک برای مشتری می‌رود */
+      if (before && order.status !== before.status) {
+        notifyOrderStatus(order).catch((error) => console.warn('[sms]', error?.message || error));
+      }
       return send(res, 200, { ok: true, order });
     }
     if (orderMatch && method === 'DELETE') {
@@ -398,7 +414,7 @@ async function handleApi(req, res, url) {
       return send(res, 200, {
         products: getProducts(),
         categories: getCategories(),
-        settings: getSettings(),
+        settings: adminSettings(),
         orders: listOrders(),
         messages: listMessages(),
         subscribers: listSubscribers(),
@@ -442,7 +458,44 @@ async function handleApi(req, res, url) {
 
     if (route === 'PUT /api/admin/settings') {
       const body = await readBody(req);
-      return send(res, 200, { ok: true, settings: saveSettings(body.settings || {}) });
+      const incoming = { ...(body.settings || {}) };
+      /* کلید پیامک هرگز به مرورگر برنمی‌گردد؛ اگر خالی بیاید، کلید قبلی می‌ماند */
+      if (incoming.sms) {
+        const current = getSettings().sms || {};
+        const sms = { ...current, ...incoming.sms };
+        if (!String(incoming.sms.apiKey || '').trim()) sms.apiKey = current.apiKey || '';
+        incoming.sms = sms;
+      }
+      return send(res, 200, { ok: true, settings: publicSettings(saveSettings(incoming)) });
+    }
+
+    if (route === 'GET /api/admin/alerts') {
+      const orders = listOrders();
+      const products = getProducts();
+      return send(res, 200, {
+        orders: {
+          total: orders.length,
+          fresh: orders.filter((order) => order.status === 'new').length,
+          latestCode: orders[0]?.code || null,
+          latestAt: orders[0]?.at || null,
+        },
+        lowStock: products
+          .filter((product) => Number(product.stock) <= 3)
+          .map((product) => ({ id: product.id, name: product.name, sku: product.sku || '', stock: product.stock }))
+          .slice(0, 12),
+        messages: listMessages().filter((message) => !message.handled).length,
+        sms: { ...smsStatus(), logs: smsLogs(12) },
+      });
+    }
+
+    if (route === 'POST /api/admin/sms/test') {
+      const body = await readBody(req);
+      const settings = smsSettings();
+      const phone = String(body.phone || settings.adminMobile || '').trim();
+      if (!phone) throw new ApiError(400, 'اول موبایل مدیر را در تنظیمات پیامک بگذارید.');
+      const result = await sendSms(phone, 'پیامک آزمایشی آسانسورتو: ارتباط با سرویس پیامک برقرار است.', 'test');
+      if (!result.ok) throw new ApiError(400, result.error || 'ارسال پیامک آزمایشی انجام نشد.');
+      return send(res, 200, { ok: true, logs: smsLogs(12), sms: { ...smsStatus(), logs: smsLogs(12) } });
     }
 
     if (route === 'POST /api/admin/uploads') {

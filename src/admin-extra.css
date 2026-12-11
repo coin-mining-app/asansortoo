@@ -84,3 +84,66 @@
 @media (max-width: 700px) {
   .message-actions { width: 100%; }
 }
+
+/* گالری عکس محصول در ویرایشگر */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.photo-grid > .fine { grid-column: 1 / -1; margin: 0; }
+.photo-item {
+  position: relative;
+  margin: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #0b1017;
+  aspect-ratio: 1;
+}
+.photo-item.main { border-color: rgba(220, 181, 109, 0.8); }
+.photo-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-item figcaption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  font-size: 10.5px;
+  text-align: center;
+  padding: 3px 0;
+  background: rgba(220, 181, 109, 0.9);
+  color: #201708;
+}
+.photo-item .photo-del,
+.photo-item .photo-main {
+  position: absolute;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(8, 12, 17, 0.82);
+  color: #e8eef5;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 11px;
+}
+.photo-item .photo-del {
+  top: 4px;
+  inset-inline-end: 4px;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  padding: 0;
+}
+.photo-item .photo-main {
+  top: 4px;
+  inset-inline-start: 4px;
+  padding: 2px 6px;
+}
+.photo-item .photo-del:hover { background: #b94a4a; }
+.photo-item .photo-main:hover { border-color: rgba(220, 181, 109, 0.8); }
+
+/* نشان سفارش تازه در منوی پنل */
+.ani-count.new {
+  background: #c2503f;
+  color: #fff;
+  margin-inline-start: 6px;
+}
+.ani-count[hidden] { display: none; }

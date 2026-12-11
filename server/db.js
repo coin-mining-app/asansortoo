@@ -56,6 +56,15 @@ db.exec(`
     at TEXT NOT NULL,
     expires INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS sms_log (
+    id TEXT PRIMARY KEY,
+    at TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    text TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    ok INTEGER NOT NULL DEFAULT 0,
+    error TEXT NOT NULL DEFAULT ''
+  );
 `);
 
 /* ---------------- helpers ---------------- */
@@ -99,7 +108,16 @@ function normalizeProduct(raw, sort) {
   product.stock = Math.max(0, Number(product.stock) || 0);
   product.price = Math.max(0, Number(product.price) || 0);
   product.inquiry = Boolean(product.inquiry);
-  product.image = typeof product.image === 'string' ? product.image : null;
+  /* عکس‌های واقعی قطعه؛ عکس اصلی همان عکس اول است */
+  const images = (Array.isArray(product.images) ? product.images : [])
+    .filter((url) => typeof url === 'string' && url.trim())
+    .map((url) => url.trim())
+    .slice(0, 8);
+  if (typeof product.image === 'string' && product.image.trim() && !images.includes(product.image.trim())) {
+    images.unshift(product.image.trim());
+  }
+  product.images = images.slice(0, 8);
+  product.image = product.images[0] || null;
   product.attrs = deriveAttrs(product);
   return product;
 }
@@ -436,6 +454,31 @@ export function setMessageHandled(id, handled) {
 
 export function removeMessage(id) {
   return db.prepare('DELETE FROM messages WHERE id = ?').run(id).changes > 0;
+}
+
+/* ---------------- پیامک ---------------- */
+
+export function logSms({ at, phone, text, kind, ok, error }) {
+  const id = crypto.randomBytes(8).toString('hex');
+  db.prepare('INSERT INTO sms_log (id, at, phone, text, kind, ok, error) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+    id,
+    at || new Date().toISOString(),
+    String(phone || ''),
+    String(text || ''),
+    String(kind || 'order'),
+    ok ? 1 : 0,
+    String(error || '')
+  );
+  /* گزارش فقط ۲۰۰ ردیف آخر را نگه می‌دارد */
+  db.prepare('DELETE FROM sms_log WHERE id NOT IN (SELECT id FROM sms_log ORDER BY at DESC LIMIT 200)').run();
+  return id;
+}
+
+export function listSmsLogs(limit = 30) {
+  return db
+    .prepare('SELECT at, phone, text, kind, ok, error FROM sms_log ORDER BY at DESC LIMIT ?')
+    .all(Math.max(1, Math.min(200, Number(limit) || 30)))
+    .map((row) => ({ at: row.at, phone: row.phone, text: row.text, kind: row.kind, ok: Boolean(row.ok), error: row.error }));
 }
 
 export function addSubscriber(email) {

@@ -2,7 +2,6 @@ import './styles.css';
 import './shop.css';
 import './shop-pages.css';
 import { state, loadShop, money, faNum, categoryName, productById, stockInfo } from './store.js';
-import { PartViewer } from './viewer.js';
 import { addToCart } from './cart.js';
 import { mountShell, bindNewsletter, toast, $ } from './ui.js';
 import { thumbUrl } from './thumbs.js';
@@ -31,25 +30,119 @@ function renderSwatches() {
     .join('');
 }
 
-function setupMedia() {
-  if (product.image) {
-    const image = $('#pv-image');
-    image.src = product.image;
-    image.alt = product.name;
-    image.hidden = false;
-    $('#pv-canvas').hidden = true;
-    $('#pv-hint').hidden = true;
-    $('#pv-spin').hidden = true;
-    $('#pv-colors').closest('.media-tools').hidden = true;
+/* عکس‌های واقعی قطعه؛ اگر ثبت نشده باشد، مدل سه‌بعدی نشان داده می‌شود */
+function productPhotos() {
+  const list = Array.isArray(product.images) ? product.images.filter(Boolean) : [];
+  if (list.length) return list;
+  return product.image ? [product.image] : [];
+}
+
+let photos = [];
+let activePhoto = 0;
+
+function renderGallery() {
+  $('#pv-gallery').hidden = photos.length < 2;
+  $('#pv-gallery').innerHTML = photos
+    .slice(0, 8)
+    .map(
+      (src, index) =>
+        `<button type="button" class="pv-thumb${index === activePhoto ? ' on' : ''}" data-photo="${index}" aria-label="عکس ${index + 1}"><img src="${src}" alt="${product.name} — عکس ${index + 1}" loading="lazy" /></button>`
+    )
+    .join('');
+}
+
+function showPhoto(index = 0) {
+  activePhoto = Math.min(Math.max(0, index), Math.max(0, photos.length - 1));
+  const image = $('#pv-image');
+  image.src = photos[activePhoto];
+  image.alt = product.name;
+  image.hidden = false;
+  $('#pv-loading').hidden = true;
+  $('#pv-canvas').hidden = true;
+  $('#pv-hint').hidden = true;
+  $('#pv-tools').hidden = true;
+  renderGallery();
+  setMediaTab('photo');
+}
+
+async function show3D() {
+  $('#pv-image').hidden = true;
+  $('#pv-gallery').hidden = true;
+  $('#pv-loading').hidden = true;
+  $('#pv-canvas').hidden = false;
+  $('#pv-hint').hidden = false;
+  $('#pv-tools').hidden = false;
+  setMediaTab('3d');
+  if (viewer) {
+    viewer.setConfig({ ...product.model, color: activeColor });
     return;
   }
+  $('#pv-canvas').innerHTML = '<div class="media-loading">در حال آماده‌سازی نمایش سه‌بعدی…</div>';
   try {
+    /* کتابخانهٔ سه‌بعدی فقط وقتی لازم است دانلود می‌شود */
+    const { PartViewer } = await import('./viewer.js');
+    $('#pv-canvas').innerHTML = '';
     viewer = new PartViewer($('#pv-canvas'), { ...product.model, color: activeColor }, { autoRotate: true });
   } catch (error) {
     console.warn(error);
-    $('#pv-canvas').innerHTML = '<div class="empty" style="margin:24px;border:0">نمایش سه‌بعدی در این مرورگر فعال نیست.</div>';
+    $('#pv-canvas').innerHTML = '<div class="media-loading">نمایش سه‌بعدی در این مرورگر فعال نیست؛ از عکس محصول استفاده کنید.</div>';
   }
 }
+
+function setMediaTab(mode) {
+  document.querySelectorAll('[data-media]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.media === mode);
+  });
+}
+
+/* روی موبایل و شبکهٔ کند، مدل سه‌بعدی تا وقتی کاربر خودش نخواهد دانلود نمی‌شود */
+function lightViewer() {
+  const connection = navigator.connection || {};
+  return (
+    window.innerWidth < 720 ||
+    connection.saveData === true ||
+    /(^|-)2g$/.test(connection.effectiveType || '') ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function setupMedia() {
+  photos = productPhotos();
+  activePhoto = 0;
+  if (photos.length) {
+    $('#pv-tabs').hidden = false;
+    showPhoto(0);
+    return;
+  }
+  if (lightViewer()) {
+    /* نسخهٔ سبک: تصویر جایگزین تا وقتی کاربر دکمهٔ سه‌بعدی را بزند */
+    const image = $('#pv-image');
+    image.src = thumbUrl(product);
+    image.alt = product.name;
+    image.hidden = false;
+    $('#pv-loading').hidden = true;
+    $('#pv-canvas').hidden = true;
+    $('#pv-tabs').hidden = false;
+    $('#pv-tabs').querySelector('[data-media="photo"]').hidden = true;
+    setMediaTab('3d');
+    return;
+  }
+  $('#pv-tabs').hidden = true;
+  show3D();
+}
+
+$('#pv-tabs').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-media]');
+  if (!button) return;
+  if (button.dataset.media === 'photo') showPhoto(activePhoto);
+  else show3D();
+});
+
+$('#pv-gallery').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-photo]');
+  if (!button) return;
+  showPhoto(Number(button.dataset.photo));
+});
 
 function renderRelated(related) {
   if (!related.length) return;

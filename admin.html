@@ -38,6 +38,7 @@
           <button class="admin-nav-item" data-tab="orders">
             <span class="ani-ico">✉</span> سفارش‌ها
             <span class="ani-count" id="nav-orders-count">۰</span>
+            <span class="ani-count new" id="nav-orders-new" hidden>۰ تازه</span>
           </button>
           <button class="admin-nav-item" data-tab="customers">
             <span class="ani-ico">☺</span> مشتریان
@@ -72,6 +73,16 @@
         <!-- dashboard -->
         <section class="tab-panel active" data-panel="dashboard">
           <div class="kpi-grid" id="kpi-grid"></div>
+
+          <div class="panel-card" id="alerts-panel">
+            <div class="panel-head">
+              <h3>هشدارهای فروشگاه</h3>
+              <button class="link-btn" type="button" id="alerts-refresh">بررسی دوباره</button>
+            </div>
+            <div class="list-rows" id="dash-alerts">
+              <div class="muted-empty">در حال بررسی…</div>
+            </div>
+          </div>
           <div class="dash-grid">
             <div class="panel-card">
               <div class="panel-head">
@@ -267,6 +278,52 @@
             </div>
 
             <div class="panel-card full">
+              <div class="panel-head">
+                <h3>پیامک سفارش‌ها</h3>
+                <span class="fine">با ثبت سفارش، پیامک تأیید برای مشتری می‌رود.</span>
+              </div>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="s-sms-provider">سرویس پیامک</label>
+                  <select id="s-sms-provider">
+                    <option value="off">خاموش</option>
+                    <option value="kavenegar">کاوه‌نگار</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="s-sms-key">کلید API</label>
+                  <input id="s-sms-key" type="password" autocomplete="off" placeholder="کلید سرویس را بچسبانید" />
+                </div>
+                <div class="field">
+                  <label for="s-sms-sender">شمارهٔ خط فرستنده</label>
+                  <input id="s-sms-sender" inputmode="tel" placeholder="مثلاً ۱۰۰۰۴۳۴۶" />
+                </div>
+                <div class="field">
+                  <label for="s-sms-admin">موبایل مدیر</label>
+                  <input id="s-sms-admin" inputmode="tel" placeholder="برای خبر سفارش تازه" />
+                </div>
+                <div class="field full">
+                  <label for="s-sms-order">متن پیامک مشتری</label>
+                  <textarea id="s-sms-order" rows="2"></textarea>
+                </div>
+                <div class="field full">
+                  <label for="s-sms-status">متن پیامک تغییر وضعیت</label>
+                  <textarea id="s-sms-status" rows="2"></textarea>
+                </div>
+                <div class="field full">
+                  <label for="s-sms-admin-text">متن پیامک مدیر</label>
+                  <textarea id="s-sms-admin-text" rows="2"></textarea>
+                </div>
+              </div>
+              <p class="fine">در متن‌ها از {code} برای کد سفارش، {name} برای نام، {total} برای مبلغ، {status} برای وضعیت و {link} برای نشانی پیگیری استفاده کنید.</p>
+              <div class="quick-actions">
+                <button class="quick-action" type="button" id="sms-test"><span>✉</span> فرستادن پیامک آزمایشی به موبایل مدیر</button>
+                <span class="fine" id="sms-state"></span>
+              </div>
+              <div class="list-rows" id="sms-log"></div>
+            </div>
+
+            <div class="panel-card full">
               <div class="panel-head"><h3>امنیت و پشتیبان‌گیری</h3></div>
               <div class="form-grid">
                 <div class="field">
@@ -353,19 +410,14 @@
             </div>
 
             <div class="field">
-              <label>عکس محصول (اختیاری)</label>
-              <div class="image-uploader">
-                <div class="iu-preview" id="p-image-box">
-                  <img id="p-image-preview" alt="پیش‌نمایش عکس محصول" hidden />
-                  <span id="p-image-empty" class="fine">بدون عکس — مدل سه‌بعدی نمایش داده می‌شود</span>
-                </div>
-                <div class="iu-actions">
-                  <label class="btn ghost small" for="p-image-input">انتخاب عکس</label>
-                  <input id="p-image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-                  <button class="btn ghost small danger" type="button" id="p-image-remove" hidden>حذف عکس</button>
-                </div>
-                <p class="fine">JPG، PNG یا WebP تا ۳ مگابایت. عکس به‌طور خودکار کوچک می‌شود.</p>
+              <label>عکس‌های واقعی قطعه (اختیاری)</label>
+              <div class="photo-grid" id="p-photos"></div>
+              <div class="iu-actions">
+                <label class="btn ghost small" for="p-image-input">افزودن عکس</label>
+                <input id="p-image-input" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
+                <span class="fine" id="p-photo-count"></span>
               </div>
+              <p class="fine">عکس اصلی همان عکس اول است و در کارت فروشگاه دیده می‌شود. تا ۸ عکس، هر کدام تا ۱۲ مگابایت. عکس کنار مدل سه‌بعدی در صفحهٔ قطعه نمایش داده می‌شود.</p>
             </div>
 
             <div class="field"><label for="p-desc">توضیح کوتاه</label><textarea id="p-desc" rows="2"></textarea></div>

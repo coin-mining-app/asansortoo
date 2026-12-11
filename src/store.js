@@ -29,7 +29,11 @@ export function state() {
 
 export async function loadShop() {
   const data = await api('/shop');
-  shop.products = (data.products || []).map((product) => ({ ...product, image: product.image || null }));
+  shop.products = (data.products || []).map((product) => ({
+    ...product,
+    image: product.image || null,
+    images: Array.isArray(product.images) ? product.images : [],
+  }));
   shop.categories = Array.isArray(data.categories) && data.categories.length ? data.categories : SEED_CATEGORIES.map((c) => ({ ...c }));
   shop.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
   shop.loaded = true;
@@ -229,6 +233,14 @@ export async function adminSaveSettings(settings) {
 export async function adminOrders() {
   const data = await api('/admin/orders', { admin: true });
   return data.orders || [];
+}
+
+export async function adminAlerts() {
+  return api('/admin/alerts', { admin: true });
+}
+
+export async function adminSmsTest(phone) {
+  return api('/admin/sms/test', { method: 'POST', body: { phone }, admin: true });
 }
 
 export async function adminSetOrderStatus(code, status) {

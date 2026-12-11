@@ -20,6 +20,18 @@ export const DEFAULT_SETTINGS = {
   heroTitle: 'قطعه را قبل از خرید، سه‌بعدی ببینید',
   heroText:
     'موتور گیرلس، فلکه، درب اتوماتیک، تابلو کنترل و ریل راهنما؛ همه با مدل سه‌بعدی زنده و مشخصات فنی. قطعه را بچرخانید، رنگش را عوض کنید و بعد سفارش دهید.',
+  /* پیامک سفارش؛ تا وقتی کلید API گذاشته نشود خاموش است */
+  sms: {
+    provider: 'off',
+    apiKey: '',
+    sender: '',
+    adminMobile: '',
+    notifyCustomer: true,
+    notifyAdmin: true,
+    orderText: 'آسانسورتو: سفارش {code} ثبت شد. مبلغ {total} تومان. پیگیری: {link}',
+    statusText: 'آسانسورتو: وضعیت سفارش {code}: {status}',
+    adminText: 'سفارش تازه {code} از {name} — {total} تومان',
+  },
   phone: '۰۲۱-۸۸۸۸۰۰۰۰',
   mobile: '۰۹۱۲۱۲۳۴۵۶۷',
   whatsapp: '۰۹۱۲۱۲۳۴۵۶۷',

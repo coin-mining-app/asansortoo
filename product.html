@@ -66,13 +66,19 @@
 
         <div id="product-root" class="product-layout">
           <div class="product-media">
-            <div class="media-stage">
-              <div id="pv-canvas" class="stage-canvas"></div>
-              <img id="pv-image" class="media-image" alt="" hidden />
+            <div class="media-stage" id="pv-stage">
+              <div id="pv-canvas" class="stage-canvas" hidden></div>
+              <img id="pv-image" class="media-image" alt="" hidden loading="eager" />
+              <div class="media-loading" id="pv-loading">در حال آماده‌سازی عکس قطعه…</div>
               <div class="viewer-chip" id="pv-sku">—</div>
-              <div class="viewer-hint" id="pv-hint">برای چرخش بکشید</div>
+              <div class="viewer-hint" id="pv-hint" hidden>برای چرخش بکشید</div>
             </div>
-            <div class="media-tools">
+            <div class="pv-gallery" id="pv-gallery" hidden></div>
+            <div class="media-tabs" id="pv-tabs" hidden>
+              <button type="button" class="chip-btn active" data-media="photo">عکس محصول</button>
+              <button type="button" class="chip-btn" data-media="3d">نمایش سه‌بعدی</button>
+            </div>
+            <div class="media-tools" id="pv-tools" hidden>
               <div class="swatch-row wrap" id="pv-colors"></div>
               <button class="chip-btn active" id="pv-spin" type="button">چرخش خودکار</button>
             </div>

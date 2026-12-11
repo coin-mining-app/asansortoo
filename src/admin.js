@@ -24,6 +24,8 @@ import {
   adminBackup,
   adminRestore,
   adminReset,
+  adminAlerts,
+  adminSmsTest,
   uploadImage,
   money,
   faNum,
@@ -76,6 +78,7 @@ const TITLES = {
 
 function switchTab(tab) {
   $$('.admin-nav-item').forEach((button) => button.classList.toggle('active', button.dataset.tab === tab));
+  if (tab === 'orders') localStorage.setItem(SEEN_KEY, new Date().toISOString());
   $$('.tab-panel').forEach((panel) => panel.classList.toggle('active', panel.dataset.panel === tab));
   const [title, sub] = TITLES[tab] || TITLES.dashboard;
   $('#page-title').textContent = title;
@@ -119,6 +122,7 @@ async function loadAll() {
   const next = await adminLoad();
   applyData(next);
   $('#save-state').textContent = 'متصل به سرور';
+  startAlerts();
 }
 
 $('#refresh-data').addEventListener('click', () =>
@@ -870,6 +874,19 @@ function renderSettings() {
     else element.value = Array.isArray(value) ? value.join('\n') : value ?? '';
   });
 
+  /* ---- تنظیمات پیامک ---- */
+  const sms = { ...(settings.sms || {}) };
+  $('#s-sms-provider').value = sms.provider === 'kavenegar' ? 'kavenegar' : 'off';
+  $('#s-sms-sender').value = sms.sender || '';
+  $('#s-sms-admin').value = sms.adminMobile || '';
+  $('#s-sms-order').value = sms.orderText || '';
+  $('#s-sms-status').value = sms.statusText || '';
+  $('#s-sms-admin-text').value = sms.adminText || '';
+  $('#s-sms-key').value = '';
+  $('#s-sms-key').placeholder = sms.hasKey ? 'کلید ذخیره شده است؛ برای تغییر، کلید تازه را بچسبانید' : 'کلید سرویس را بچسبانید';
+  $('#sms-state').textContent = sms.provider === 'kavenegar' && sms.hasKey ? 'سرویس پیامک فعال است.' : 'سرویس پیامک خاموش است؛ پیامکی فرستاده نمی‌شود.';
+  if (alerts?.sms) renderSmsLog();
+
   const stats = [...(settings.stats || [])];
   while (stats.length < 4) stats.push({ value: '', label: '' });
   $('#stats-fields').innerHTML = stats
@@ -929,6 +946,18 @@ $('#settings-form').addEventListener('submit', (event) => {
     features[index] = { ...(features[index] || {}), [element.dataset.feature]: element.value };
   });
   next.features = features;
+
+  next.sms = {
+    provider: $('#s-sms-provider').value,
+    apiKey: $('#s-sms-key').value.trim(),
+    sender: $('#s-sms-sender').value.trim(),
+    adminMobile: $('#s-sms-admin').value.trim(),
+    notifyCustomer: true,
+    notifyAdmin: true,
+    orderText: $('#s-sms-order').value.trim(),
+    statusText: $('#s-sms-status').value.trim(),
+    adminText: $('#s-sms-admin-text').value.trim(),
+  };
 
   const pass = $('#s-password').value.trim();
   const currentPass = $('#s-password-current').value.trim();
@@ -1003,7 +1032,8 @@ let editorViewer = null;
 let formModel = null;
 let palette = [];
 let palettePick = 0;
-let imageUrl = null;
+let images = [];
+const MAX_PHOTOS = 8;
 
 const kindSelectOptions = () => KIND_OPTIONS.map((kind) => `<option value="${kind.value}">${kind.label}</option>`).join('');
 const finishSelectOptions = () =>
@@ -1045,21 +1075,22 @@ function renderPaletteEditor() {
       .join('') + '<input type="color" id="palette-add" value="#c9a45f" title="افزودن رنگ" />';
 }
 
-function renderImageField() {
-  const preview = $('#p-image-preview');
-  const empty = $('#p-image-empty');
-  const remove = $('#p-image-remove');
-  if (imageUrl) {
-    preview.src = imageUrl;
-    preview.hidden = false;
-    empty.hidden = true;
-    remove.hidden = false;
-  } else {
-    preview.removeAttribute('src');
-    preview.hidden = true;
-    empty.hidden = false;
-    remove.hidden = true;
-  }
+/* گالری عکس‌های واقعی؛ عکس اول، عکس اصلی کارت فروشگاه است */
+function renderPhotoGrid() {
+  $('#p-photos').innerHTML = images.length
+    ? images
+        .map(
+          (src, index) => `
+      <figure class="photo-item${index === 0 ? ' main' : ''}">
+        <img src="${src}" alt="عکس ${index + 1}" />
+        ${index === 0 ? '<figcaption>عکس اصلی</figcaption>' : `<button type="button" class="photo-main" data-photo-main="${index}">اصلی شود</button>`}
+        <button type="button" class="photo-del" data-photo-del="${index}" title="حذف عکس">×</button>
+      </figure>`
+        )
+        .join('')
+    : '<p class="fine">هنوز عکسی ثبت نشده؛ مدل سه‌بعدی نمایش داده می‌شود.</p>';
+  $('#p-photo-count').textContent = images.length ? `${faNum(images.length)} از ${faNum(MAX_PHOTOS)} عکس` : '';
+  $('#p-image-input').disabled = images.length >= MAX_PHOTOS;
 }
 
 function syncEditorViewer() {
@@ -1112,7 +1143,7 @@ function openEditor(id) {
     };
     palette = product.palette?.length ? [...product.palette] : [formModel.color];
     palettePick = 0;
-    imageUrl = product.image || null;
+    images = Array.isArray(product.images) && product.images.length ? [...product.images] : product.image ? [product.image] : [];
     $('#p-delete').hidden = false;
   } else {
     $('#editor-mode').textContent = 'قطعه جدید';
@@ -1129,13 +1160,13 @@ function openEditor(id) {
     formModel = { kind: 'motor', color: '#c9a45f', finish: 'paint', params: defaultParams('motor') };
     palette = ['#c9a45f', '#1f242b', '#c8d0d8'];
     palettePick = 0;
-    imageUrl = null;
+    images = [];
     $('#p-delete').hidden = true;
   }
 
   renderKindParams();
   renderPaletteEditor();
-  renderImageField();
+  renderPhotoGrid();
   syncEditorViewer();
 
   editorModal.classList.add('open');
@@ -1262,27 +1293,42 @@ async function prepareImage(file) {
 }
 
 $('#p-image-input').addEventListener('change', async (event) => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  const button = $('#p-image-remove');
-  try {
-    toast('در حال آماده‌سازی عکس…');
-    const dataUrl = await prepareImage(file);
-    const url = await uploadImage(dataUrl);
-    imageUrl = url;
-    renderImageField();
-    toast('عکس محصول بارگذاری شد');
-  } catch (error) {
-    toast(error.message || 'بارگذاری عکس انجام نشد');
-  } finally {
+  const files = [...(event.target.files || [])];
+  if (!files.length) return;
+  const room = MAX_PHOTOS - images.length;
+  if (room <= 0) {
+    toast(`حداکثر ${faNum(MAX_PHOTOS)} عکس برای هر قطعه.`);
     event.target.value = '';
+    return;
   }
+  for (const file of files.slice(0, room)) {
+    try {
+      toast(`در حال آماده‌سازی عکس ${file.name}…`);
+      const dataUrl = await prepareImage(file);
+      const url = await uploadImage(dataUrl);
+      images.push(url);
+      renderPhotoGrid();
+    } catch (error) {
+      toast(`${file.name}: ${error.message || 'بارگذاری انجام نشد'}`);
+    }
+  }
+  event.target.value = '';
+  if (images.length) toast('عکس‌های قطعه بارگذاری شد');
 });
 
-$('#p-image-remove').addEventListener('click', () => {
-  imageUrl = null;
-  renderImageField();
-  toast('عکس حذف شد؛ مدل سه‌بعدی نمایش داده می‌شود');
+$('#p-photos').addEventListener('click', (event) => {
+  const del = event.target.closest('[data-photo-del]');
+  if (del) {
+    images.splice(Number(del.dataset.photoDel), 1);
+    renderPhotoGrid();
+    return;
+  }
+  const main = event.target.closest('[data-photo-main]');
+  if (!main) return;
+  const index = Number(main.dataset.photoMain);
+  const [picked] = images.splice(index, 1);
+  images.unshift(picked);
+  renderPhotoGrid();
 });
 
 /* ---------------- save / delete ---------------- */
@@ -1328,7 +1374,8 @@ $('#product-form').addEventListener('submit', (event) => {
     inquiry: $('#p-inquiry').checked,
     unit: $('#p-unit').value.trim() || 'عدد',
     stock: Math.max(0, Number($('#p-stock').value) || 0),
-    image: imageUrl,
+    images: [...images],
+    image: images[0] || null,
     desc: $('#p-desc').value.trim(),
     features: $('#p-features')
       .value.split('\n')
@@ -1364,6 +1411,134 @@ $('#product-form').addEventListener('submit', (event) => {
     toast(existing ? 'قطعه ذخیره شد' : 'قطعه جدید اضافه شد');
   });
 });
+
+/* ================= alerts ================= */
+
+const SEEN_KEY = 'arca_admin_seen_orders';
+let alerts = null;
+let lastLatestAt = null;
+let alertsTimer = null;
+
+function renderAlerts() {
+  if (!alerts) return;
+  const fresh = alerts.orders?.fresh || 0;
+  const badge = $('#nav-orders-new');
+  badge.hidden = fresh <= 0;
+  badge.textContent = `${faNum(fresh)} تازه`;
+
+  const rows = [];
+  if (fresh) {
+    rows.push(`
+      <div class="row-item">
+        <div class="row-main">
+          <b>${faNum(fresh)} سفارش تازه ثبت شده است</b>
+          <small>آخرین سفارش: ${escapeHtml(alerts.orders?.latestCode || '—')}</small>
+        </div>
+        <button class="btn gold small" data-goto="orders">بررسی سفارش‌ها</button>
+      </div>`);
+  }
+  if (alerts.messages) {
+    rows.push(`
+      <div class="row-item">
+        <div class="row-main">
+          <b>${faNum(alerts.messages)} درخواست رسیدگی‌نشده</b>
+          <small>استعلام قیمت یا مشاورهٔ فنی</small>
+        </div>
+        <button class="btn ghost small" data-goto="messages">دیدن درخواست‌ها</button>
+      </div>`);
+  }
+  for (const product of alerts.lowStock || []) {
+    rows.push(`
+      <div class="row-item">
+        <div class="row-main">
+          <b>${escapeHtml(product.name)}</b>
+          <small>${product.sku ? `کد ${escapeHtml(product.sku)} • ` : ''}${
+            Number(product.stock) <= 0 ? 'ناموجود شده' : `تنها ${faNum(product.stock)} عدد در انبار`
+          }</small>
+        </div>
+        <button class="btn ghost small" data-alert-edit="${product.id}">ویرایش موجودی</button>
+      </div>`);
+  }
+
+  $('#dash-alerts').innerHTML = rows.length
+    ? rows.join('')
+    : '<div class="muted-empty">همه چیز مرتب است؛ سفارش تازه یا قطعهٔ کم‌موجود ندارید.</div>';
+}
+
+function renderSmsLog() {
+  const logs = alerts?.sms?.logs || [];
+  $('#sms-log').innerHTML = logs.length
+    ? logs
+        .slice(0, 6)
+        .map(
+          (log) => `
+      <div class="row-item">
+        <div class="row-main">
+          <b>${escapeHtml(log.phone)}</b>
+          <small>${escapeHtml(log.text)}</small>
+          <small>${faDateTime(log.at)}${log.error ? ` • ${escapeHtml(log.error)}` : ''}</small>
+        </div>
+        <span class="pill ${log.ok ? 'green' : 'red'}">${log.ok ? 'فرستاده شد' : 'نفرستاد'}</span>
+      </div>`
+        )
+        .join('')
+    : '<div class="muted-empty">هنوز پیامکی ثبت نشده است.</div>';
+}
+
+async function refreshAlerts({ notify = false } = {}) {
+  try {
+    alerts = await adminAlerts();
+  } catch {
+    return;
+  }
+  renderAlerts();
+  if (alerts.sms) renderSmsLog();
+
+  if (notify) {
+    const latest = alerts.orders?.latestAt || null;
+    if (lastLatestAt && latest && latest !== lastLatestAt && alerts.orders?.latestCode) {
+      toast(`سفارش تازه: ${alerts.orders.latestCode}`);
+    }
+  }
+  lastLatestAt = alerts.orders?.latestAt || lastLatestAt;
+  localStorage.setItem(SEEN_KEY, new Date().toISOString());
+}
+
+function startAlerts() {
+  clearInterval(alertsTimer);
+  refreshAlerts();
+  alertsTimer = setInterval(() => refreshAlerts({ notify: true }), 60_000);
+}
+
+$('#alerts-refresh').addEventListener('click', () =>
+  guarded(async () => {
+    await refreshAlerts({ notify: false });
+    toast('هشدارها به‌روز شد');
+  })
+);
+
+$('#dash-alerts').addEventListener('click', (event) => {
+  const edit = event.target.closest('[data-alert-edit]');
+  if (!edit) return;
+  switchTab('products');
+  openEditor(edit.dataset.alertEdit);
+});
+
+$('#sms-test').addEventListener('click', () =>
+  guarded(async () => {
+    if ($('#s-sms-key').value.trim()) {
+      toast('اول تنظیمات را ذخیره کنید، بعد پیامک آزمایشی بفرستید.');
+      return;
+    }
+    const phone = $('#s-sms-admin').value.trim();
+    $('#sms-state').textContent = 'در حال ارسال پیامک آزمایشی…';
+    const result = await adminSmsTest(phone);
+    if (result.sms) alerts = { ...(alerts || {}), sms: result.sms };
+    renderSmsLog();
+    $('#sms-state').textContent = 'پیامک آزمایشی فرستاده شد ✓';
+    toast('پیامک آزمایشی فرستاده شد');
+  })
+);
 
 /* ================= auth ================= */
 
